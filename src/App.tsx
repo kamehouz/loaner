@@ -62,6 +62,7 @@ function Tracker({ session }: { session: Session }) {
   const [projId, setProjId] = useState<string | null>(null);
   const [form, setForm] = useState<{ loan: Loan | null } | null>(null);
   const [confirmDead, setConfirmDead] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -122,6 +123,27 @@ function Tracker({ session }: { session: Session }) {
     }
   };
 
+  const deleteLoan = async (loan: Loan) => {
+    setConfirmDelete(false);
+    try {
+      await store.deleteLoan(loan.id);
+    } catch (e) {
+      flash(`Couldn't delete: ${e instanceof Error ? e.message : e}`);
+      return;
+    }
+    // Drop the loan and everything attached to it from the screen too.
+    setData((d) => d && {
+      ...d,
+      loans: d.loans.filter((l) => l.id !== loan.id),
+      notes: d.notes.filter((n) => n.loanId !== loan.id),
+      records: Object.fromEntries(Object.entries(d.records).filter(([, r]) => r.loanId !== loan.id)),
+    });
+    if (projId === loan.id) setProjId(null);
+    setDetailId(null);
+    go('loans');
+    flash(`${loan.client} deleted`);
+  };
+
   const addNote = async (loanId: string, body: string) => {
     const note = await store.addNote(loanId, body);
     setData((d) => d && { ...d, notes: [note, ...d.notes] });
@@ -165,6 +187,7 @@ function Tracker({ session }: { session: Session }) {
         onProjection={() => { setProjId(detailLoan.id); go('projection'); }}
         onEdit={() => setForm({ loan: detailLoan })}
         onMarkDead={() => setConfirmDead(true)}
+        onDelete={() => setConfirmDelete(true)}
         notes={data.notes.filter((n) => n.loanId === detailLoan.id)}
         onAddNote={(body) => addNote(detailLoan.id, body)}
         onDeleteNote={deleteNote}
@@ -231,6 +254,43 @@ function Tracker({ session }: { session: Session }) {
           </div>
         </div>
       )}
+
+      {confirmDelete && detailLoan && data && (() => {
+        const mine = Object.values(data.records).filter((r) => r.loanId === detailLoan.id);
+        const billed = mine.filter((r) => r.billed).length;
+        const noteCount = data.notes.filter((n) => n.loanId === detailLoan.id).length;
+        const attached = [
+          noteCount > 0 && `${noteCount} ${noteCount === 1 ? 'note' : 'notes'}`,
+          mine.length > 0 && `${mine.length} billing ${mine.length === 1 ? 'entry' : 'entries'}`,
+        ].filter(Boolean);
+        return (
+          <div className="overlay">
+            <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title">
+              <h2 id="delete-title">Delete {detailLoan.client} permanently?</h2>
+              <p>
+                This removes the loan{attached.length > 0 ? `, along with its ${attached.join(' and ')},` : ''} for good. It can't be undone.
+              </p>
+              {billed > 0 && (
+                <div className="dialog-warn">
+                  {billed} {billed === 1 ? 'fee is' : 'fees are'} marked as billed. Their invoice numbers and dates will be lost too.
+                </div>
+              )}
+              <div className="dialog-extra">
+                {detailLoan.status !== 'Dead'
+                  ? <button className="link" onClick={() => {
+                    setConfirmDelete(false);
+                    updateLoan(detailLoan.id, { status: 'Dead' }).then(() => flash(`${detailLoan.client} marked dead`), (e) => flash(`Couldn't save: ${e.message}`));
+                  }}>Mark as dead instead</button>
+                  : <span />}
+                <div className="dialog-actions">
+                  <button className="btn btn-secondary" style={{ fontSize: 14.5, padding: '0 18px' }} onClick={() => setConfirmDelete(false)}>Cancel</button>
+                  <button className="btn btn-danger" onClick={() => deleteLoan(detailLoan)}>Delete permanently</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {toast && <Toast message={toast} />}
     </div>

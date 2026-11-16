@@ -11,6 +11,7 @@ interface LoanRow {
   first_payment_date: string | null;
   equipment_cost: number | string | null;
   deposit_pct: number | string;
+  deposit_amount?: number | string | null;
   interest_rate: number | string | null;
   term_months: number | null;
   rimco_contact_name: string | null;
@@ -50,7 +51,7 @@ const numOrNull = (v: number | string | null) => (v == null ? null : Number(v));
 const toLoan = (r: LoanRow): Loan => ({
   id: r.id, num: r.loan_number, client: r.client, status: r.status,
   closingDate: r.closing_date, firstPaymentDate: r.first_payment_date,
-  cost: numOrNull(r.equipment_cost), depositPct: Number(r.deposit_pct), rate: numOrNull(r.interest_rate), term: r.term_months,
+  cost: numOrNull(r.equipment_cost), depositPct: Number(r.deposit_pct), depositAmount: numOrNull(r.deposit_amount ?? null), rate: numOrNull(r.interest_rate), term: r.term_months,
   rimcoName: r.rimco_contact_name ?? null, rimcoEmail: r.rimco_contact_email ?? null,
   tucoopName: r.tucoop_contact_name ?? null, tucoopEmail: r.tucoop_contact_email ?? null,
 });
@@ -64,6 +65,7 @@ const fromLoan = (l: Partial<LoanInput>) => {
   if (l.firstPaymentDate !== undefined) row.first_payment_date = l.firstPaymentDate;
   if (l.cost !== undefined) row.equipment_cost = l.cost;
   if (l.depositPct !== undefined) row.deposit_pct = l.depositPct;
+  if (l.depositAmount !== undefined) row.deposit_amount = l.depositAmount;
   if (l.rate !== undefined) row.interest_rate = l.rate;
   if (l.term !== undefined) row.term_months = l.term;
   if (l.rimcoName !== undefined) row.rimco_contact_name = l.rimcoName;
@@ -144,6 +146,12 @@ export function createSupabaseStore(url: string, anonKey: string): DataStore {
     },
     async updateLoan(id, patch) {
       return toLoan(must(await sb.from('tracker_loans').update(fromLoan(patch)).eq('id', id).select(LOAN_COLS).single()) as LoanRow);
+    },
+
+    async deleteLoan(id) {
+      // The database removes the loan's notes and billing entries with it. An empty result means nothing was deleted.
+      const rows = must(await sb.from('tracker_loans').delete().eq('id', id).select('id'));
+      if (rows.length === 0) throw new Error('Could not delete the loan. Reload the page and try again.');
     },
 
     async listNotes() {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { calcLoan, dealSplit } from '../lib/calc';
+import { calcLoan, dealSplit, depositPercent } from '../lib/calc';
 import { fmtDate, fmtDateTime, money, pct, rate } from '../lib/format';
 import { missingInfo, type Loan, type LoanStatus, type Note, type Settings } from '../lib/types';
 import { latestNoteByLoan } from '../lib/notes';
@@ -25,7 +25,7 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
   const byNumber = (x: Loan, y: Loan) => (x.num === null ? 0 : 1) - (y.num === null ? 0 : 1) || (y.num ?? '').localeCompare(x.num ?? '');
   const rows = [...filtered].sort(byNumber).map((l) => {
     const c = calcLoan(l, settings);
-    const split = l.cost != null ? dealSplit(l.cost, l.depositPct) : null;
+    const split = l.cost != null ? dealSplit(l.cost, l.depositPct, l.depositAmount) : null;
     const missing = l.status === 'Pipeline' ? missingInfo(l) : [];
     return { l, c, split, missing };
   });
@@ -104,7 +104,7 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                     <span>{fmtDate(l.closingDate)}</span>
                     <span>{fmtDate(l.firstPaymentDate)}</span>
                     <span className="r">{amount(l.cost)}</span>
-                    <span className="r">{l.cost == null ? dash : pct(l.depositPct)}</span>
+                    <span className="r">{l.cost == null ? dash : pct(depositPercent(l.cost, l.depositPct, l.depositAmount))}</span>
                     <span className="r">{l.rate == null ? dash : rate(l.rate)}</span>
                     <span className="r">{l.term ?? dash}</span>
                     <span className="r calc-col">{amount(split?.deposit)}</span>

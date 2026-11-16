@@ -22,6 +22,8 @@ export interface DataStore {
   listLoans(): Promise<Loan[]>;
   createLoan(input: LoanInput): Promise<Loan>;
   updateLoan(id: string, patch: Partial<LoanInput>): Promise<Loan>;
+  /** Permanently remove a loan together with its notes and billing entries. */
+  deleteLoan(id: string): Promise<void>;
 
   /** Every note on every loan, newest first. */
   listNotes(): Promise<Note[]>;

@@ -357,3 +357,17 @@ a:hover { color: var(--blue-deep); text-decoration: underline; }
 .note-body { margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .latest { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--ink-2); }
 .latest b { font-size: inherit; font-weight: 500; color: var(--ink-3); margin-right: 4px; }
+
+/* Deposit: percent or fixed amount */
+.mini-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); flex-shrink: 0; }
+.mini-seg button { height: 28px; min-width: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.mini-seg button.on { background: #fff; color: var(--blue-deep); box-shadow: 0 1px 2px rgba(19, 32, 43, 0.15); }
+
+/* Deleting a loan */
+.delete-zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 16px 20px; border: 1px dashed var(--red-line); border-radius: 14px; background: #fff; }
+.delete-zone > div { display: flex; flex-direction: column; gap: 2px; max-width: 520px; }
+.delete-zone b { font-size: 14.5px; font-weight: 600; }
+.delete-zone span { font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
+.dialog-extra { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 14px; }
+.dialog-extra > .link, .dialog-extra > span { align-self: center; font-size: 14px; }
+.dialog-warn { padding: 12px 14px; border-radius: 10px; background: var(--red-wash); color: var(--red); font-size: 14px; line-height: 1.45; }

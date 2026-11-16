@@ -27,18 +27,19 @@ interface Props {
   onEdit: () => void;
   onMarkDead: () => void;
   onRestore: () => void;
+  onDelete: () => void;
   /** Notes for this loan, newest first */
   notes: Note[];
   onAddNote: (body: string) => Promise<void>;
   onDeleteNote: (id: string) => Promise<void>;
 }
 
-export function LoanDetail({ loan, settings, today, onBack, onProjection, onEdit, onMarkDead, onRestore, notes, onAddNote, onDeleteNote }: Props) {
+export function LoanDetail({ loan, settings, today, onBack, onProjection, onEdit, onMarkDead, onRestore, onDelete, notes, onAddNote, onDeleteNote }: Props) {
   const c = calcLoan(loan, settings);
   const nowRow = c?.rows.find((r) => r.ym === ymOf(today));
   const dead = loan.status === 'Dead';
   const missing = dead ? [] : missingInfo(loan);
-  const split = loan.cost != null ? dealSplit(loan.cost, loan.depositPct) : null;
+  const split = loan.cost != null ? dealSplit(loan.cost, loan.depositPct, loan.depositAmount) : null;
   const upfront = loan.cost != null ? upfrontFees(loan.cost, settings) : null;
   const amount = (n: number | null | undefined) => (n == null ? '—' : money(n));
 
@@ -75,7 +76,7 @@ export function LoanDetail({ loan, settings, today, onBack, onProjection, onEdit
           <Kv k="Closing date" v={fmtDate(loan.closingDate)} />
           <Kv k="First payment date" v={fmtDate(loan.firstPaymentDate)} />
           <Kv k="Equipment cost" v={amount(loan.cost)} />
-          <Kv k="Deposit" v={loan.cost == null ? '—' : pct(loan.depositPct)} />
+          <Kv k="Deposit" v={loan.depositAmount != null ? `${money(loan.depositAmount)} (fixed)` : loan.cost == null ? '—' : pct(loan.depositPct)} />
           <Kv k="Interest rate" v={loan.rate == null ? '—' : rate(loan.rate)} />
           <Kv k="Term" v={loan.term == null ? '—' : `${loan.term} months`} />
         </div>
@@ -102,6 +103,13 @@ export function LoanDetail({ loan, settings, today, onBack, onProjection, onEdit
           <Contact org="Rimco" name={loan.rimcoName} email={loan.rimcoEmail} />
           <Contact org="Tu Coop" name={loan.tucoopName} email={loan.tucoopEmail} />
         </div>
+      </div>
+      <div className="delete-zone">
+        <div>
+          <b>Delete this loan</b>
+          <span>Added by mistake, or not going ahead? Remove it completely, with its notes and billing entries.</span>
+        </div>
+        <button className="btn btn-danger-outline" onClick={onDelete}>Delete loan…</button>
       </div>
     </div>
   );

@@ -13,7 +13,10 @@ interface FormState {
   /** Once the first payment date is typed, stop deriving it from the closing date. */
   firstTouched: boolean;
   cost: string;
+  /** Whether the deposit is typed as a percent or as a fixed dollar amount */
+  depositMode: 'pct' | 'amount';
   depositPct: string;
+  depositAmount: string;
   rate: string;
   term: string;
   rimcoName: string;
@@ -26,10 +29,10 @@ const fromLoan = (l: Loan | null): FormState => l
   ? {
     loanNumber: l.num ?? '', client: l.client, status: l.status,
     closing: l.closingDate ? fmtDate(l.closingDate) : '', first: l.firstPaymentDate ? fmtDate(l.firstPaymentDate) : '', firstTouched: !!l.firstPaymentDate,
-    cost: l.cost != null ? plainAmount(l.cost) : '', depositPct: String(l.depositPct), rate: l.rate != null ? String(l.rate) : '', term: l.term != null ? String(l.term) : '',
+    cost: l.cost != null ? plainAmount(l.cost) : '', depositMode: l.depositAmount != null ? 'amount' : 'pct', depositPct: String(l.depositPct), depositAmount: l.depositAmount != null ? plainAmount(l.depositAmount) : '', rate: l.rate != null ? String(l.rate) : '', term: l.term != null ? String(l.term) : '',
     rimcoName: l.rimcoName ?? '', rimcoEmail: l.rimcoEmail ?? '', tucoopName: l.tucoopName ?? '', tucoopEmail: l.tucoopEmail ?? '',
   }
-  : { loanNumber: '', client: '', status: 'Pipeline', closing: '', first: '', firstTouched: false, cost: '', depositPct: '0', rate: '', term: '', rimcoName: '', rimcoEmail: '', tucoopName: '', tucoopEmail: '' };
+  : { loanNumber: '', client: '', status: 'Pipeline', closing: '', first: '', firstTouched: false, cost: '', depositMode: 'pct', depositPct: '0', depositAmount: '', rate: '', term: '', rimcoName: '', rimcoEmail: '', tucoopName: '', tucoopEmail: '' };
 
 const validTerm = (s: string) => { const t = Number(s); return Number.isInteger(t) && t >= 1 && t <= 600; };
 
@@ -47,6 +50,10 @@ function validate(f: FormState) {
     closing: bad(f.closing, !!parseDate(f.closing)),
     first: bad(f.first, !!parseDate(f.first)),
     cost: bad(f.cost, num(f.cost) > 0),
+    // A percent has to be 0 to 100; a fixed amount can't be more than the equipment cost (when that is known).
+    deposit: f.depositMode === 'pct'
+      ? f.depositPct.trim() !== '' && !(num(f.depositPct) >= 0 && num(f.depositPct) <= 100)
+      : f.depositAmount.trim() !== '' && !(num(f.depositAmount) >= 0 && (!(num(f.cost) > 0) || num(f.depositAmount) <= num(f.cost))),
     rate: bad(f.rate, num(f.rate) >= 0),
     term: bad(f.term, validTerm(f.term)),
     // Contacts are never required, but an email that is typed has to look like one.
@@ -78,11 +85,26 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
     set(iso && !f.firstTouched ? { closing: v, first: fmtDate(addMonths(iso, 1)) } : { closing: v });
   };
 
+  // Switching between % and $ carries the typed value across, using the equipment cost.
+  const setDepositMode = (mode: 'pct' | 'amount') => {
+    if (mode === f.depositMode) return;
+    if (mode === 'amount') {
+      const p = num(f.depositPct) || 0;
+      set({ depositMode: mode, depositAmount: cost > 0 && p > 0 ? plainAmount(r2((cost * p) / 100)) : '' });
+    } else {
+      const a = num(f.depositAmount) || 0;
+      set({ depositMode: mode, depositPct: cost > 0 && a > 0 ? String(r2((a / cost) * 100)) : '0' });
+    }
+  };
+
   // The preview shows whatever can be worked out so far.
   const cost = num(f.cost), rate = num(f.rate), term = Number(f.term);
-  const split = cost > 0 ? dealSplit(cost, num(f.depositPct) || 0) : null;
+  const pctMode = f.depositMode === 'pct';
+  const depositPct = pctMode ? num(f.depositPct) || 0 : 0;
+  const depositAmount = !pctMode && f.depositAmount.trim() !== '' ? num(f.depositAmount) || 0 : null;
+  const split = cost > 0 ? dealSplit(cost, depositPct, depositAmount) : null;
   const payment = cost > 0 && rate >= 0 && validTerm(f.term)
-    ? calc({ cost, depositPct: num(f.depositPct) || 0, rate, term, firstPaymentDate: todayIso() }, settings).pmt
+    ? calc({ cost, depositPct, depositAmount, rate, term, firstPaymentDate: todayIso() }, settings).pmt
     : null;
 
   const save = async () => {
@@ -96,7 +118,7 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
         num: f.loanNumber.trim() || null,
         client: f.client.trim(), status: f.status,
         closingDate: parseDate(f.closing), firstPaymentDate: parseDate(f.first),
-        cost: filled(f.cost) ? r2(cost) : null, depositPct: num(f.depositPct) || 0,
+        cost: filled(f.cost) ? r2(cost) : null, depositPct, depositAmount: depositAmount != null ? r2(depositAmount) : null,
         rate: filled(f.rate) ? rate : null, term: filled(f.term) ? term : null,
         rimcoName: f.rimcoName.trim() || null, rimcoEmail: f.rimcoEmail.trim() || null,
         tucoopName: f.tucoopName.trim() || null, tucoopEmail: f.tucoopEmail.trim() || null,
@@ -151,24 +173,39 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
             </label>
           </div>
 
-          <div className="form-row three">
+          <div className="form-row">
             <label className="field">Equipment cost
               <span className="affix"><span>$</span><input value={f.cost} onChange={(e) => set({ cost: e.target.value })} onBlur={() => cost > 0 && set({ cost: plainAmount(cost) })} inputMode="decimal" placeholder="0.00" /></span>
               {err?.cost && <span className="field-error">Enter the equipment cost.</span>}
             </label>
-            <label className="field">Deposit
-              <span className="affix"><input value={f.depositPct} onChange={(e) => set({ depositPct: e.target.value })} inputMode="decimal" placeholder="0" /><span>%</span></span>
-            </label>
+            <div className="field">
+              <label htmlFor="deposit-input">Deposit</label>
+              <span className="affix">
+                {!pctMode && <span>$</span>}
+                {pctMode
+                  ? <input id="deposit-input" value={f.depositPct} onChange={(e) => set({ depositPct: e.target.value })} inputMode="decimal" placeholder="0" />
+                  : <input id="deposit-input" value={f.depositAmount} onChange={(e) => set({ depositAmount: e.target.value })} onBlur={() => num(f.depositAmount) > 0 && set({ depositAmount: plainAmount(num(f.depositAmount)) })} inputMode="decimal" placeholder="0.00" />}
+                <div className="mini-seg" role="radiogroup" aria-label="Deposit type">
+                  <button type="button" role="radio" aria-checked={pctMode} className={pctMode ? 'on' : ''} onClick={() => setDepositMode('pct')} aria-label="Percent of equipment cost">%</button>
+                  <button type="button" role="radio" aria-checked={!pctMode} className={!pctMode ? 'on' : ''} onClick={() => setDepositMode('amount')} aria-label="Fixed dollar amount">$</button>
+                </div>
+              </span>
+              {err?.deposit
+                ? <span className="field-error">{pctMode ? 'Enter a percent from 0 to 100.' : 'Enter an amount that is no more than the equipment cost.'}</span>
+                : <span className="field-hint">{pctMode ? 'Percent of the equipment cost' : 'A fixed amount, like $8,000'}</span>}
+            </div>
+          </div>
+
+          <div className="form-row">
             <label className="field">Interest rate
               <span className="affix"><input value={f.rate} onChange={(e) => set({ rate: e.target.value })} inputMode="decimal" placeholder="8.99" /><span>%</span></span>
               {err?.rate && <span className="field-error">Enter the interest rate.</span>}
             </label>
+            <label className="field">Term
+              <span className="affix"><input value={f.term} onChange={(e) => set({ term: e.target.value.replace(/[^0-9]/g, '') })} inputMode="numeric" placeholder="60" /><span>months</span></span>
+              {err?.term && <span className="field-error">Enter a whole number of months, from 1 to 600.</span>}
+            </label>
           </div>
-
-          <label className="field" style={{ maxWidth: 200 }}>Term
-            <span className="affix"><input value={f.term} onChange={(e) => set({ term: e.target.value.replace(/[^0-9]/g, '') })} inputMode="numeric" placeholder="60" /><span>months</span></span>
-            {err?.term && <span className="field-error">Enter a whole number of months, from 1 to 600.</span>}
-          </label>
 
           <div className="preview">
             <div><span>Deposit</span><span>{split ? money(split.deposit) : '—'}</span></div>

@@ -5,6 +5,7 @@ import type { Loan, Settings } from './types';
 export interface CalcInput {
   cost: number;
   depositPct: number;
+  depositAmount: number | null;
   rate: number;
   term: number;
   firstPaymentDate: string;
@@ -70,9 +71,15 @@ export function referralSchedule(equipmentCost: number, term: number, referralRa
 }
 
 /** Deposit in dollars and the amount left to finance. */
-export function dealSplit(cost: number, depositPct: number) {
-  const deposit = r2((cost * depositPct) / 100);
+export function dealSplit(cost: number, depositPct: number, depositAmount: number | null = null) {
+  // A fixed amount wins over the percent, and can never be more than the equipment cost.
+  const deposit = depositAmount != null ? r2(Math.min(Math.max(depositAmount, 0), cost)) : r2((cost * depositPct) / 100);
   return { deposit, financed: r2(cost - deposit) };
+}
+
+/** The deposit as a percent of the equipment cost: as typed for a percent deposit, worked out for a fixed amount. */
+export function depositPercent(cost: number, depositPct: number, depositAmount: number | null) {
+  return depositAmount != null ? (cost > 0 ? r2((dealSplit(cost, depositPct, depositAmount).deposit / cost) * 100) : 0) : depositPct;
 }
 
 /** Origination and legal/closing fees depend only on the equipment cost. */
@@ -82,7 +89,7 @@ export function upfrontFees(cost: number, settings: Settings) {
 
 /** Everything derived from a loan's typed fields: deposit, payment, schedule, fees. */
 export function calc(l: CalcInput, settings: Settings): LoanCalc {
-  const { deposit, financed } = dealSplit(l.cost, l.depositPct);
+  const { deposit, financed } = dealSplit(l.cost, l.depositPct, l.depositAmount);
   const T = l.term, r = l.rate / 1200;
   const monthly = r2(pmt(r, T, financed));
   const referral = referralSchedule(l.cost, T, settings.referralRatePct);
@@ -112,5 +119,5 @@ export function calc(l: CalcInput, settings: Settings): LoanCalc {
 /** Like calc, but null while the loan is missing something the schedule needs (pipeline loans). */
 export function calcLoan(l: Loan, settings: Settings): LoanCalc | null {
   if (l.cost == null || l.rate == null || l.term == null || l.firstPaymentDate == null) return null;
-  return calc({ cost: l.cost, depositPct: l.depositPct, rate: l.rate, term: l.term, firstPaymentDate: l.firstPaymentDate }, settings);
+  return calc({ cost: l.cost, depositPct: l.depositPct, depositAmount: l.depositAmount, rate: l.rate, term: l.term, firstPaymentDate: l.firstPaymentDate }, settings);
 }

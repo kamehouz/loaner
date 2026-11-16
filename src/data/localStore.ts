@@ -56,6 +56,16 @@ export function createLocalStore({ autoSignIn = false } = {}): DataStore {
       listeners.forEach((l) => l(null));
     },
 
+    async deleteLoan(id) {
+      db = {
+        ...db,
+        loans: db.loans.filter((l) => l.id !== id),
+        notes: db.notes.filter((n) => n.loanId !== id),
+        billing: Object.fromEntries(Object.entries(db.billing).filter(([, r]) => r.loanId !== id)),
+      };
+      save();
+    },
+
     async requestPasswordReset() { return {}; },
     async updatePassword() { return {}; },
     onPasswordRecovery() { return () => {}; },

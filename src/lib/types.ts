@@ -16,8 +16,10 @@ export interface Loan {
   firstPaymentDate: string | null;
   /** Equipment cost in dollars */
   cost: number | null;
-  /** Deposit as a percent of equipment cost, e.g. 10 for 10%. Counts as 0 until known. */
+  /** Deposit as a percent of equipment cost, e.g. 10 for 10%. Counts as 0 until known. Ignored when depositAmount is set. */
   depositPct: number;
+  /** Deposit as a fixed dollar amount, e.g. 8000. When set it is used instead of depositPct. */
+  depositAmount: number | null;
   /** Yearly interest rate in percent, e.g. 8.99 */
   rate: number | null;
   /** Term in months */

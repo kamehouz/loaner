@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcLoan, referralSchedule } from './calc';
+import { calcLoan, dealSplit, depositPercent, referralSchedule } from './calc';
 import { billingItems, billingSummary, breakdownText } from './billing';
 import { parseDate, fmtDate, fmtDateTime, addMonths, isEmail, money, ymOf } from './format';
 import { authorName, latestNoteByLoan } from './notes';
@@ -93,7 +93,7 @@ describe('billing', () => {
 });
 
 describe('pipeline loans with details still missing', () => {
-  const waiting: Loan = { id: 'x', num: null, client: 'Waiting on bank', status: 'Pipeline', closingDate: null, firstPaymentDate: null, cost: null, depositPct: 0, rate: null, term: null, rimcoName: null, rimcoEmail: null, tucoopName: null, tucoopEmail: null };
+  const waiting: Loan = { id: 'x', num: null, client: 'Waiting on bank', status: 'Pipeline', closingDate: null, firstPaymentDate: null, cost: null, depositPct: 0, depositAmount: null, rate: null, term: null, rimcoName: null, rimcoEmail: null, tucoopName: null, tucoopEmail: null };
 
   it('lists what the bank still has to confirm', () => {
     expect(missingInfo(waiting)).toEqual(['loan number', 'closing date', 'first payment date', 'equipment cost', 'interest rate', 'term']);
@@ -154,5 +154,34 @@ describe('notes', () => {
   it('writes the date day/month/year with the time', () => {
     expect(fmtDateTime('2026-10-28T12:00:00')).toMatch(/^28\/10\/2026, 12:00 PM$/);
     expect(fmtDateTime('not a date')).toBe('');
+  });
+});
+
+describe('deposit as a fixed amount', () => {
+  const clientB = SAMPLE_LOANS.find((l) => l.client === 'Client B')!;
+
+  it('uses the fixed amount instead of a percent', () => {
+    expect(dealSplit(58000, 10, null)).toEqual({ deposit: 5800, financed: 52200 });
+    expect(dealSplit(58000, 10, 8000)).toEqual({ deposit: 8000, financed: 50000 });
+    expect(dealSplit(58000, 0, 0)).toEqual({ deposit: 0, financed: 58000 });
+  });
+
+  it('never lets the deposit be more than the equipment cost', () => {
+    expect(dealSplit(5000, 0, 9000)).toEqual({ deposit: 5000, financed: 0 });
+  });
+
+  it('works out the percent for a fixed deposit', () => {
+    expect(depositPercent(58000, 10, null)).toBe(10);
+    expect(depositPercent(40000, 0, 8000)).toBe(20);
+    expect(depositPercent(0, 0, 8000)).toBe(0);
+  });
+
+  it('flows through to the payment and fees', () => {
+    const fixed = calcLoan({ ...clientB, depositPct: 0, depositAmount: 8000 }, DEFAULT_SETTINGS)!;
+    expect(fixed.deposit).toBe(8000);
+    expect(fixed.financed).toBe(50000);
+    expect(fixed.pmt).toBeLessThan(calcLoan({ ...clientB, depositAmount: null }, DEFAULT_SETTINGS)!.pmt);
+    // Fees are on the full equipment cost, so a bigger deposit doesn't change them.
+    expect(fixed.orig).toBe(580);
   });
 });

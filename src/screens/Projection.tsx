@@ -1,4 +1,4 @@
-import { calcLoan } from '../lib/calc';
+import { calcLoan, depositPercent } from '../lib/calc';
 import { fmtDate, money, rate, ymOf } from '../lib/format';
 import { missingInfo, type Loan, type Settings } from '../lib/types';
 import { Chip, Kv, PageHead } from '../components/ui';
@@ -54,7 +54,7 @@ export function Projection({ loans, loan, settings, today, onSelect, onAdd }: Pr
                 {([
                   ['Client', loan.client],
                   ['Equipment cost', money(loan.cost ?? 0)],
-                  ['Deposit', `${money(c.deposit)} (${loan.depositPct}%)`],
+                  ['Deposit', `${money(c.deposit)} (${depositPercent(loan.cost ?? 0, loan.depositPct, loan.depositAmount)}%)`],
                   ['Financed amount', money(c.financed)],
                   ['Interest', rate(loan.rate ?? 0)],
                   ['Term', `${loan.term} months`],
