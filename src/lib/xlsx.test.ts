@@ -43,3 +43,25 @@ describe('excel export', () => {
     expect(isIsoDate('')).toBe(false);
   });
 });
+
+import { sortRows } from './sort';
+import { calcLoan } from './calc';
+
+describe('loan sorting', () => {
+  const rows = SAMPLE_LOANS.map((l) => ({ l, c: calcLoan(l, DEFAULT_SETTINGS), financed: l.cost }));
+  const ids = (k: Parameters<typeof sortRows>[1], d: 'asc' | 'desc') => sortRows(rows, k, d).map((r) => r.l.id).join('');
+
+  it('sorts by cost either way', () => {
+    expect(ids('cost', 'desc')).toBe('badc');
+    expect(ids('cost', 'asc')).toBe('cdab');
+  });
+  it('sorts by client name and closing date', () => {
+    expect(ids('client', 'asc')).toBe('abcd');
+    expect(ids('closing', 'asc')).toBe('dabc');
+  });
+  it('keeps loans with no value at the bottom in both directions', () => {
+    const withGap = [...rows, { l: { ...SAMPLE_LOANS[0], id: 'z', client: 'Zed', cost: null }, c: null, financed: null }];
+    expect(sortRows(withGap, 'cost', 'asc').at(-1)!.l.id).toBe('z');
+    expect(sortRows(withGap, 'cost', 'desc').at(-1)!.l.id).toBe('z');
+  });
+});

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { calcLoan, dealSplit, depositPercent } from '../lib/calc';
 import { fmtDate, localDay, money, pct, rate } from '../lib/format';
 import { loansSheet } from '../lib/exports';
+import { SORT_OPTIONS, sortRows, type SortKey } from '../lib/sort';
 import { downloadXlsx } from '../lib/xlsx';
 import { missingInfo, type Loan, type LoanStatus, type Note, type Settings } from '../lib/types';
 import { latestNoteByLoan } from '../lib/notes';
@@ -23,14 +24,20 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
   const [filter, setFilter] = useState<Filter>('All');
   const nActive = loans.filter((l) => l.status !== 'Dead').length;
   const filtered = filter === 'All' ? loans : loans.filter((l) => l.status === filter);
-  // Loans still waiting on a bank number come first, then newest number first.
-  const byNumber = (x: Loan, y: Loan) => (x.num === null ? 0 : 1) - (y.num === null ? 0 : 1) || (y.num ?? '').localeCompare(x.num ?? '');
-  const rows = [...filtered].sort(byNumber).map((l) => {
+  // Newest loan number first by default. Loans without a bank number yet sit at the bottom.
+  const [sortKey, setSortKey] = useState<SortKey>('num');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const pickSort = (k: SortKey) => {
+    setSortKey(k);
+    // Text and dates read most naturally from A to Z / oldest first, and amounts from largest down.
+    setSortDir(k === 'client' || k === 'status' || k === 'closing' || k === 'first' ? 'asc' : 'desc');
+  };
+  const rows = sortRows(filtered.map((l) => {
     const c = calcLoan(l, settings);
     const split = l.cost != null ? dealSplit(l.cost, l.depositPct, l.depositAmount) : null;
     const missing = l.status === 'Pipeline' ? missingInfo(l) : [];
-    return { l, c, split, missing };
-  });
+    return { l, c, split, missing, financed: split?.financed ?? null };
+  }), sortKey, sortDir);
   const latest = latestNoteByLoan(notes);
   // The latest note helps while a loan is being worked on. Once it is closed or dead the note is old news,
   // so it only shows on the loan's own page.
@@ -75,6 +82,16 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                 const n = k === 'All' ? loans.length : loans.filter((l) => l.status === k).length;
                 return <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{k} {n}</button>;
               })}
+            </div>
+            <div className="sort-bar">
+              <label htmlFor="loan-sort">Sort by</label>
+              <select id="loan-sort" className="input" value={sortKey} onChange={(e) => pickSort(e.target.value as SortKey)}>
+                {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+              </select>
+              <button type="button" className="btn btn-secondary sort-dir" onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')}
+                aria-label={sortDir === 'asc' ? 'Ascending. Switch to descending' : 'Descending. Switch to ascending'}>
+                {sortDir === 'asc' ? '↑ Low to high' : '↓ High to low'}
+              </button>
             </div>
             {!mobile && (
               <div className="legend"><i style={{ background: 'var(--calc-head)', border: '1px solid #D3E4EF' }} />Shaded columns are calculated for you</div>

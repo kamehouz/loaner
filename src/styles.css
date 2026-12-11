@@ -78,6 +78,9 @@ h1, h2, p { margin: 0; }
 .affix input { border: 0; outline: none; flex: 1; min-width: 0; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; height: 40px; background: transparent; }
 .affix span { color: var(--ink-3); font-size: 15px; }
 select.input { padding: 0 12px; cursor: pointer; }
+.sort-bar { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); flex-wrap: wrap; }
+.sort-bar .input { width: auto; height: 40px; }
+.sort-dir { height: 40px; white-space: nowrap; }
 
 /* ---------- Segmented control ---------- */
 .seg { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
