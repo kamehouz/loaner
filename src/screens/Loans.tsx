@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { calcLoan, dealSplit, depositPercent } from '../lib/calc';
 import { fmtDate, localDay, money, pct, rate } from '../lib/format';
 import { loansSheet } from '../lib/exports';
-import { SORT_OPTIONS, sortRows, type SortKey } from '../lib/sort';
+import { SORT_OPTIONS, defaultDir, sortRows, type SortKey } from '../lib/sort';
 import { downloadXlsx } from '../lib/xlsx';
 import { missingInfo, type Loan, type LoanStatus, type Note, type Settings } from '../lib/types';
 import { latestNoteByLoan } from '../lib/notes';
@@ -27,16 +27,14 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
   // Newest loan number first by default. Loans without a bank number yet sit at the bottom.
   const [sortKey, setSortKey] = useState<SortKey>('num');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const pickSort = (k: SortKey) => {
-    setSortKey(k);
-    // Text and dates read most naturally from A to Z / oldest first, and amounts from largest down.
-    setSortDir(k === 'client' || k === 'status' || k === 'closing' || k === 'first' ? 'asc' : 'desc');
-  };
+  const pickSort = (k: SortKey) => { setSortKey(k); setSortDir(defaultDir(k)); };
+  // Clicking a column header: the same column flips direction, a new column starts in its natural direction.
+  const clickHeader = (k: SortKey) => (k === sortKey ? setSortDir(sortDir === 'asc' ? 'desc' : 'asc') : pickSort(k));
   const rows = sortRows(filtered.map((l) => {
     const c = calcLoan(l, settings);
     const split = l.cost != null ? dealSplit(l.cost, l.depositPct, l.depositAmount) : null;
     const missing = l.status === 'Pipeline' ? missingInfo(l) : [];
-    return { l, c, split, missing, financed: split?.financed ?? null };
+    return { l, c, split, missing, financed: split?.financed ?? null, deposit: split?.deposit ?? null, depositPct: l.cost != null ? depositPercent(l.cost, l.depositPct, l.depositAmount) : null };
   }), sortKey, sortDir);
   const latest = latestNoteByLoan(notes);
   // The latest note helps while a loan is being worked on. Once it is closed or dead the note is old news,
@@ -83,7 +81,7 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                 return <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{k} {n}</button>;
               })}
             </div>
-            <div className="sort-bar">
+            {mobile && <div className="sort-bar">
               <label htmlFor="loan-sort">Sort by</label>
               <select id="loan-sort" className="input" value={sortKey} onChange={(e) => pickSort(e.target.value as SortKey)}>
                 {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -92,7 +90,7 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                 aria-label={sortDir === 'asc' ? 'Ascending. Switch to descending' : 'Descending. Switch to ascending'}>
                 {sortDir === 'asc' ? '↑ Low to high' : '↓ High to low'}
               </button>
-            </div>
+            </div>}
             {!mobile && (
               <div className="legend"><i style={{ background: 'var(--calc-head)', border: '1px solid #D3E4EF' }} />Shaded columns are calculated for you</div>
             )}
@@ -121,9 +119,17 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
             <div className="table scroll">
               <div style={{ minWidth: 1410 }}>
                 <div className="trow thead loan-cols">
-                  <span>Loan #</span><span>Client or company</span><span>Status</span><span>Closing date</span><span>First payment</span>
-                  <span className="r">Equipment cost</span><span className="r">Deposit %</span><span className="r">Interest</span><span className="r">Term</span>
-                  <span className="r calc-col">Deposit $</span><span className="r calc-col">Financed</span><span className="r calc-col">Monthly payment</span>
+                  {([
+                    ['num', 'Loan #', ''], ['client', 'Client or company', ''], ['status', 'Status', ''], ['closing', 'Closing date', ''], ['first', 'First payment', ''],
+                    ['cost', 'Equipment cost', 'r'], ['depositPct', 'Deposit %', 'r'], ['rate', 'Interest', 'r'], ['term', 'Term', 'r'],
+                    ['deposit', 'Deposit $', 'r calc-col'], ['financed', 'Financed', 'r calc-col'], ['pmt', 'Monthly payment', 'r calc-col'],
+                  ] as const).map(([k, label, cls]) => (
+                    <span key={k} className={cls} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button type="button" className={'th-sort' + (sortKey === k ? ' on' : '')} onClick={() => clickHeader(k)}>
+                        {label}<i aria-hidden="true">{sortKey === k ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</i>
+                      </button>
+                    </span>
+                  ))}
                 </div>
                 {rows.map(({ l, c, split, missing }) => (
                   <div key={l.id} className={'trow tbody-row loan-cols clickable' + (l.status === 'Dead' ? ' dead' : '')} onClick={() => onOpenLoan(l.id)}>

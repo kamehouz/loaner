@@ -48,7 +48,7 @@ import { sortRows } from './sort';
 import { calcLoan } from './calc';
 
 describe('loan sorting', () => {
-  const rows = SAMPLE_LOANS.map((l) => ({ l, c: calcLoan(l, DEFAULT_SETTINGS), financed: l.cost }));
+  const rows = SAMPLE_LOANS.map((l) => ({ l, c: calcLoan(l, DEFAULT_SETTINGS), financed: l.cost, deposit: null, depositPct: null }));
   const ids = (k: Parameters<typeof sortRows>[1], d: 'asc' | 'desc') => sortRows(rows, k, d).map((r) => r.l.id).join('');
 
   it('sorts by cost either way', () => {
@@ -60,7 +60,7 @@ describe('loan sorting', () => {
     expect(ids('closing', 'asc')).toBe('dabc');
   });
   it('keeps loans with no value at the bottom in both directions', () => {
-    const withGap = [...rows, { l: { ...SAMPLE_LOANS[0], id: 'z', client: 'Zed', cost: null }, c: null, financed: null }];
+    const withGap = [...rows, { l: { ...SAMPLE_LOANS[0], id: 'z', client: 'Zed', cost: null }, c: null, financed: null, deposit: null, depositPct: null }];
     expect(sortRows(withGap, 'cost', 'asc').at(-1)!.l.id).toBe('z');
     expect(sortRows(withGap, 'cost', 'desc').at(-1)!.l.id).toBe('z');
   });
