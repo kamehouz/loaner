@@ -82,7 +82,7 @@ export function depositPercent(cost: number, depositPct: number, depositAmount: 
   return depositAmount != null ? (cost > 0 ? r2((dealSplit(cost, depositPct, depositAmount).deposit / cost) * 100) : 0) : depositPct;
 }
 
-/** Origination and legal/closing fees depend only on the equipment cost. */
+/** Origination and closing fees depend only on the equipment cost. */
 export function upfrontFees(cost: number, settings: Settings) {
   return { orig: r2((cost * settings.originationPct) / 100), legal: r2((cost * settings.legalPct) / 100) };
 }

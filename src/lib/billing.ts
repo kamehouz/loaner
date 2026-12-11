@@ -17,7 +17,7 @@ export interface BillingItem {
 
 /**
  * Every fee line to bill in a month, grouped by loan (sorted by loan number).
- * - Origination and legal/closing fees: once, in the month the loan closes (Dead loans excluded).
+ * - Origination and closing fees: once, in the month the loan closes (Dead loans excluded).
  * - Referral fee: every month a payment falls due, Closed loans only.
  */
 export function billingItems(loans: Loan[], ym: YM, settings: Settings): BillingItem[] {
@@ -42,7 +42,7 @@ export function billingItems(loans: Loan[], ym: YM, settings: Settings): Billing
       const { orig, legal } = upfrontFees(l.cost, settings);
       const detail = `Closes ${fmtDate(l.closingDate)}`;
       items.push({ key: billingKey(l.id, 'orig', period), loan: l, kind: 'orig', period, type: 'Origination fee', short: 'Origination fee', detail, amount: orig });
-      items.push({ key: billingKey(l.id, 'legal', period), loan: l, kind: 'legal', period, type: 'Legal/closing fee', short: 'Legal/closing fee', detail, amount: legal });
+      items.push({ key: billingKey(l.id, 'legal', period), loan: l, kind: 'legal', period, type: 'Closing fee', short: 'Closing fee', detail, amount: legal });
     }
   }
   return items;

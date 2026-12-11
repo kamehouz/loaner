@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { calcLoan, dealSplit, depositPercent } from '../lib/calc';
-import { fmtDate, fmtDateTime, money, pct, rate } from '../lib/format';
+import { fmtDate, localDay, money, pct, rate } from '../lib/format';
+import { loansSheet } from '../lib/exports';
+import { downloadXlsx } from '../lib/xlsx';
 import { missingInfo, type Loan, type LoanStatus, type Note, type Settings } from '../lib/types';
 import { latestNoteByLoan } from '../lib/notes';
 import { Chip, PageHead } from '../components/ui';
@@ -30,9 +32,16 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
     return { l, c, split, missing };
   });
   const latest = latestNoteByLoan(notes);
+  // The latest note helps while a loan is being worked on. Once it is closed or dead the note is old news,
+  // so it only shows on the loan's own page.
   const latestLine = (l: Loan) => {
-    const n = latest[l.id];
-    return n && <small className="latest" title={n.body}><b>{fmtDateTime(n.createdAt).split(',')[0]}</b>{n.body}</small>;
+    const n = l.status === 'Pipeline' ? latest[l.id] : undefined;
+    return n && <small className="latest" title={n.body}><b>{fmtDate(localDay(n.createdAt))}</b>{n.body}</small>;
+  };
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    setExporting(true);
+    try { await downloadXlsx('Dinio loans.xlsx', [loansSheet(loans, settings)]); } finally { setExporting(false); }
   };
   const dash = '—';
   const amount = (n: number | null | undefined) => (n == null ? dash : money(n));
@@ -43,7 +52,10 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
   return (
     <div className="screen">
       <PageHead title="Loans" sub={loans.length ? `${nActive} active · ${loans.length - nActive} dead` : 'Every referral, in one place.'}>
-        <button className="btn btn-primary" onClick={onAdd}><span style={{ fontSize: 18, lineHeight: 1 }}>+</span>Add loan</button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {loans.length > 0 && <button className="btn btn-secondary" onClick={exportExcel} disabled={exporting}>{exporting ? 'Exporting…' : 'Export to Excel'}</button>}
+          <button className="btn btn-primary" onClick={onAdd}><span style={{ fontSize: 18, lineHeight: 1 }}>+</span>Add loan</button>
+        </div>
       </PageHead>
 
       {loans.length === 0 ? (
@@ -90,7 +102,7 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
             </div>
           ) : (
             <div className="table scroll">
-              <div style={{ minWidth: 1380 }}>
+              <div style={{ minWidth: 1410 }}>
                 <div className="trow thead loan-cols">
                   <span>Loan #</span><span>Client or company</span><span>Status</span><span>Closing date</span><span>First payment</span>
                   <span className="r">Equipment cost</span><span className="r">Deposit %</span><span className="r">Interest</span><span className="r">Term</span>
@@ -101,8 +113,8 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                     <span className="mono" style={{ fontSize: 13, color: 'var(--ink-2)' }}>{l.num ?? dash}</span>
                     <span><span style={{ fontWeight: 500 }}>{l.client}</span>{needs(missing)}{latestLine(l)}</span>
                     <span className="status-cell"><Chip status={l.status} /></span>
-                    <span>{fmtDate(l.closingDate)}</span>
-                    <span>{fmtDate(l.firstPaymentDate)}</span>
+                    <span className="date-cell">{fmtDate(l.closingDate)}</span>
+                    <span className="date-cell">{fmtDate(l.firstPaymentDate)}</span>
                     <span className="r">{amount(l.cost)}</span>
                     <span className="r">{l.cost == null ? dash : pct(depositPercent(l.cost, l.depositPct, l.depositAmount))}</span>
                     <span className="r">{l.rate == null ? dash : rate(l.rate)}</span>

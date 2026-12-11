@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { calc, dealSplit } from '../lib/calc';
-import { addMonths, fmtDate, isEmail, money, num, parseDate, plainAmount, r2, todayIso } from '../lib/format';
+import { addMonths, fmtDate, isEmail, isIsoDate, money, num, plainAmount, r2, todayIso } from '../lib/format';
 import type { Loan, LoanInput, LoanStatus, Settings } from '../lib/types';
 
 interface FormState {
@@ -8,7 +8,9 @@ interface FormState {
   loanNumber: string;
   client: string;
   status: LoanStatus;
+  /** ISO yyyy-mm-dd from the date picker, or '' */
   closing: string;
+  /** ISO yyyy-mm-dd from the date picker, or '' */
   first: string;
   /** Once the first payment date is typed, stop deriving it from the closing date. */
   firstTouched: boolean;
@@ -28,7 +30,7 @@ interface FormState {
 const fromLoan = (l: Loan | null): FormState => l
   ? {
     loanNumber: l.num ?? '', client: l.client, status: l.status,
-    closing: l.closingDate ? fmtDate(l.closingDate) : '', first: l.firstPaymentDate ? fmtDate(l.firstPaymentDate) : '', firstTouched: !!l.firstPaymentDate,
+    closing: l.closingDate ?? '', first: l.firstPaymentDate ?? '', firstTouched: !!l.firstPaymentDate,
     cost: l.cost != null ? plainAmount(l.cost) : '', depositMode: l.depositAmount != null ? 'amount' : 'pct', depositPct: String(l.depositPct), depositAmount: l.depositAmount != null ? plainAmount(l.depositAmount) : '', rate: l.rate != null ? String(l.rate) : '', term: l.term != null ? String(l.term) : '',
     rimcoName: l.rimcoName ?? '', rimcoEmail: l.rimcoEmail ?? '', tucoopName: l.tucoopName ?? '', tucoopEmail: l.tucoopEmail ?? '',
   }
@@ -47,8 +49,8 @@ function validate(f: FormState) {
   return {
     client: !f.client.trim(),
     loanNumber: closed && !f.loanNumber.trim(),
-    closing: bad(f.closing, !!parseDate(f.closing)),
-    first: bad(f.first, !!parseDate(f.first)),
+    closing: bad(f.closing, isIsoDate(f.closing)),
+    first: bad(f.first, isIsoDate(f.first)),
     cost: bad(f.cost, num(f.cost) > 0),
     // A percent has to be 0 to 100; a fixed amount can't be more than the equipment cost (when that is known).
     deposit: f.depositMode === 'pct'
@@ -81,8 +83,7 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
   const statuses: LoanStatus[] = loan ? ['Pipeline', 'Closed', 'Dead'] : ['Pipeline', 'Closed'];
 
   const onClosing = (v: string) => {
-    const iso = parseDate(v);
-    set(iso && !f.firstTouched ? { closing: v, first: fmtDate(addMonths(iso, 1)) } : { closing: v });
+    set(isIsoDate(v) && !f.firstTouched ? { closing: v, first: addMonths(v, 1) } : { closing: v });
   };
 
   // Switching between % and $ carries the typed value across, using the equipment cost.
@@ -117,7 +118,7 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
       await onSave({
         num: f.loanNumber.trim() || null,
         client: f.client.trim(), status: f.status,
-        closingDate: parseDate(f.closing), firstPaymentDate: parseDate(f.first),
+        closingDate: isIsoDate(f.closing) ? f.closing : null, firstPaymentDate: isIsoDate(f.first) ? f.first : null,
         cost: filled(f.cost) ? r2(cost) : null, depositPct, depositAmount: depositAmount != null ? r2(depositAmount) : null,
         rate: filled(f.rate) ? rate : null, term: filled(f.term) ? term : null,
         rimcoName: f.rimcoName.trim() || null, rimcoEmail: f.rimcoEmail.trim() || null,
@@ -160,16 +161,16 @@ export function LoanForm({ loan, settings, onClose, onSave }: Props) {
 
           <div className="form-row">
             <label className="field">Closing date
-              <input className="input num" value={f.closing} onChange={(e) => onClosing(e.target.value)} placeholder="dd/mm/yyyy" inputMode="numeric" />
+              <input className="input num" type="date" value={f.closing} onChange={(e) => onClosing(e.target.value)} />
               {err?.closing
-                ? <span className="field-error">Use day/month/year, e.g. 20/10/2026.</span>
-                : <span className="field-hint">{closed ? 'Day/month/year' : 'Optional. An expected date is fine.'}</span>}
+                ? <span className="field-error">Pick the closing date.</span>
+                : <span className="field-hint">{isIsoDate(f.closing) ? fmtDate(f.closing) : closed ? 'Pick it from the calendar.' : 'Optional. An expected date is fine.'}</span>}
             </label>
             <label className="field">First payment date
-              <input className="input num" value={f.first} onChange={(e) => set({ first: e.target.value, firstTouched: true })} placeholder="dd/mm/yyyy" inputMode="numeric" />
+              <input className="input num" type="date" value={f.first} onChange={(e) => set({ first: e.target.value, firstTouched: true })} />
               {err?.first
-                ? <span className="field-error">Use day/month/year.</span>
-                : <span className="field-hint">One month after closing, unless you change it.</span>}
+                ? <span className="field-error">Pick the first payment date.</span>
+                : <span className="field-hint">{isIsoDate(f.first) ? `${fmtDate(f.first)}. ` : ''}One month after closing, unless you change it.</span>}
             </label>
           </div>
 

@@ -190,6 +190,8 @@ select.input { padding: 0 12px; cursor: pointer; }
 /* Overview referral table */
 .ov-cols { grid-template-columns: minmax(140px, 1.6fr) 120px 120px 120px 140px; gap: 16px; padding: 14px 20px; font-size: 14.5px; }
 .ov-cols.thead { padding: 12px 20px; font-size: 12.5px; }
+.up-cols { grid-template-columns: minmax(140px, 1.6fr) 120px 120px 130px 130px 140px; gap: 16px; padding: 14px 20px; font-size: 14.5px; }
+.up-cols.thead { padding: 12px 20px; font-size: 12.5px; }
 .ov-total { display: flex; justify-content: space-between; padding: 14px 20px; background: var(--surface-alt); font-size: 14.5px; font-weight: 600; }
 .m-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line-soft); }
 .m-row > div { display: flex; flex-direction: column; gap: 4px; }
@@ -198,8 +200,9 @@ select.input { padding: 0 12px; cursor: pointer; }
 .m-row > span { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; }
 
 /* Loans table */
-.loan-cols { grid-template-columns: 96px minmax(240px, 2fr) 104px 108px 110px 124px 80px 80px 72px 112px 128px 120px; align-items: stretch; font-size: 14px; }
+.loan-cols { grid-template-columns: 96px minmax(240px, 2fr) 104px 124px 124px 124px 80px 80px 72px 112px 128px 120px; align-items: stretch; font-size: 14px; }
 .loan-cols > span { padding: 15px 12px; font-variant-numeric: tabular-nums; }
+.loan-cols .date-cell { white-space: nowrap; }
 .loan-cols.thead > span { padding: 12px; }
 .loan-cols > span:first-child { padding-left: 20px; padding-right: 0; }
 .loan-cols > span:last-child { padding-right: 20px; }
@@ -241,7 +244,7 @@ select.input { padding: 0 12px; cursor: pointer; }
 .bill-kinds { flex: 1 1 360px; padding: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; align-content: center; }
 .bill-kinds div { gap: 4px; }
 .bill-kinds span:last-child { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.bill-cols { grid-template-columns: minmax(150px, 1.2fr) 150px minmax(140px, 1fr) 116px 72px 140px 140px; gap: 14px; padding: 10px 20px; font-size: 14.5px; transition: background 0.2s; }
+.bill-cols { grid-template-columns: minmax(150px, 1.2fr) 150px minmax(140px, 1fr) 116px 72px 156px 140px; gap: 14px; padding: 10px 20px; font-size: 14.5px; transition: background 0.2s; }
 .bill-cols.thead { padding: 12px 20px; font-size: 12.5px; }
 .bill-cols.billed { background: var(--green-wash); border-bottom-color: var(--green-line); }
 .bill-cols .client-cell { display: flex; flex-direction: column; gap: 1px; }

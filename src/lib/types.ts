@@ -64,7 +64,7 @@ export interface Settings {
   referralRatePct: number;
   /** Origination fee as a percent of equipment cost */
   originationPct: number;
-  /** Legal/closing fee as a percent of equipment cost */
+  /** Closing fee as a percent of equipment cost */
   legalPct: number;
 }
 
