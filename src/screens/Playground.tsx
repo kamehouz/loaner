@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { MONTHS, money, num, r2, ymOf, ymLabel, type YM } from '../lib/format';
+import { MONTHS, money, num, r2, ymOf, ymLabel } from '../lib/format';
 import { customSpecs, paceFromLoans, projectedSpecs, simulate, type DirectInputs, type Model, type MonthRow } from '../lib/playground';
 import type { Loan, Settings } from '../lib/types';
 import { PageHead } from '../components/ui';
@@ -34,29 +34,57 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
+const COPY: Record<Model, { title: string; blurb: string }> = {
+  bank: { title: 'Through the bank', blurb: 'Dinio refers the loan and the bank lends the money. Dinio earns the origination and closing fees, plus a monthly referral fee.' },
+  direct: { title: 'Dinio lends directly', blurb: 'Dinio lends the money itself and keeps the interest the client pays. Dinio also has to put up the money and carry the loans that go bad.' },
+};
+
 export function Playground({ loans, settings, today }: Props) {
+  const [model, setModel] = useState<Model>('bank');
+  return (
+    <div className="screen loose">
+      <PageHead title="Playground" sub="Try numbers and see what could come in over time. Nothing here changes your real loans." />
+
+      <div className="pg-tabs" role="tablist" aria-label="Who lends">
+        {(['bank', 'direct'] as Model[]).map((m) => (
+          <button key={m} role="tab" aria-selected={model === m} className={model === m ? 'on' : ''} onClick={() => setModel(m)}>
+            <b>{COPY[m].title}</b>
+            <span>{m === 'bank' ? 'Fees and monthly referral fee' : 'Interest, cost of money and bad loans'}</span>
+          </button>
+        ))}
+      </div>
+      <p className="pg-blurb">{COPY[model].blurb}</p>
+
+      {/* Both stay mounted so each one keeps its own numbers when you switch. */}
+      <div hidden={model !== 'bank'}><Scenario model="bank" loans={loans} settings={settings} today={today} /></div>
+      <div hidden={model !== 'direct'}><Scenario model="direct" loans={loans} settings={settings} today={today} /></div>
+    </div>
+  );
+}
+
+function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
+  const isBank = model === 'bank';
   const startYm = ymOf(today);
   const pace = useMemo(() => paceFromLoans(loans), [loans]);
 
   const [mode, setMode] = useState<Mode>('custom');
-  const [model, setModel] = useState<Model>('bank');
   const [years, setYears] = useState<1 | 3 | 5>(3);
   const [view, setView] = useState<View>('month');
 
-  // Fees can be changed here to try a what if. They never change Settings.
-  const [orig, setOrig] = useState(String(settings.originationPct));
-  const [closing, setClosing] = useState(String(settings.legalPct));
+  // Through the bank: Dinio's fees. They start from Settings, and changing them here never changes Settings.
+  const [orig, setOrig] = useState(isBank ? String(settings.originationPct) : '');
+  const [closing, setClosing] = useState(isBank ? String(settings.legalPct) : '');
   const [referral, setReferral] = useState(String(settings.referralRatePct));
 
-  // Custom mode
+  // Custom loans
   const [perMonth, setPerMonth] = useState('2');
   const [monthsAdding, setMonthsAdding] = useState('12');
   const [avgCost, setAvgCost] = useState('40,000');
   const [deposit, setDeposit] = useState('0');
-  const [rate, setRate] = useState('10');
+  const [rate, setRate] = useState(isBank ? '' : '10');
   const [term, setTerm] = useState('60');
 
-  // Projected mode
+  // Projected from current loans
   const [inclPipe, setInclPipe] = useState(false);
   const [pipeChance, setPipeChance] = useState('100');
   const [inclNew, setInclNew] = useState(false);
@@ -70,28 +98,27 @@ export function Playground({ loans, settings, today }: Props) {
   // Lending directly: the team fills these in. Blank counts as zero.
   const [costOfMoney, setCostOfMoney] = useState('');
   const [badLoans, setBadLoans] = useState('');
-  const [collectFees, setCollectFees] = useState(false);
 
   const s: Settings = { originationPct: n0(orig), legalPct: n0(closing), referralRatePct: n0(referral) };
-  const direct: DirectInputs = { costOfMoneyPct: nOrNull(costOfMoney), badLoanPct: nOrNull(badLoans), collectFees };
+  const direct: DirectInputs = { costOfMoneyPct: nOrNull(costOfMoney), badLoanPct: nOrNull(badLoans), collectFees: true };
   const months = years * 12;
 
+  // Through the bank, the client's rate and deposit don't change what Dinio earns, so they are not asked for.
   const specs = mode === 'custom'
-    ? customSpecs({ loansPerMonth: n0(perMonth), monthsAdding: n0(monthsAdding), avgCost: n0(avgCost), depositPct: n0(deposit), rate: n0(rate), term: Math.round(n0(term)) }, startYm)
-    : projectedSpecs(loans, { includePipeline: inclPipe, pipelineChancePct: n0(pipeChance), includeNew: inclNew, newPerMonth: n0(newPerMonth), newMonths: n0(newMonths), newAvgCost: n0(newCost), newDepositPct: n0(newDeposit), newRate: n0(newRate), newTerm: Math.round(n0(newTerm)) }, startYm);
+    ? customSpecs({ loansPerMonth: n0(perMonth), monthsAdding: n0(monthsAdding), avgCost: n0(avgCost), depositPct: isBank ? 0 : n0(deposit), rate: isBank ? 0 : n0(rate), term: Math.round(n0(term)) }, startYm)
+    : projectedSpecs(loans, { includePipeline: inclPipe, pipelineChancePct: n0(pipeChance), includeNew: inclNew, newPerMonth: n0(newPerMonth), newMonths: n0(newMonths), newAvgCost: n0(newCost), newDepositPct: isBank ? 0 : n0(newDeposit), newRate: isBank ? 0 : n0(newRate), newTerm: Math.round(n0(newTerm)) }, startYm);
 
-  const bank = simulate(specs, startYm, months, 'bank', s, direct);
-  const dir = simulate(specs, startYm, months, 'direct', s, direct);
-  const cur = model === 'bank' ? bank : dir;
-  const isBank = model === 'bank';
+  const cur = simulate(specs, startYm, months, model, s, direct);
   const yms = cur.rows.map((r) => r.ym);
   const sum = cur.summary;
   const hasLoans = specs.some((x) => x.count > 0 && x.cost > 0 && x.term >= 1);
+  const hasFees = !isBank && (s.originationPct > 0 || s.legalPct > 0);
 
   const ongoingLabel = isBank ? 'Monthly referral fees' : 'Interest from clients';
   const upfrontLabel = isBank ? 'One time fees (origination + closing)' : 'Origination + closing fees';
+  const periodWord = years === 1 ? '1 year' : `${years} years`;
+  const closedCount = loans.filter((l) => l.status === 'Closed').length, pipeCount = loans.filter((l) => l.status === 'Pipeline').length;
 
-  // Table rows, by month or rolled up by calendar year
   const tableRows = useMemo(() => {
     if (view === 'month') return cur.rows.map((r) => ({ label: ymLabel(r.ym), r }));
     const byYear = new Map<number, MonthRow>();
@@ -110,7 +137,7 @@ export function Playground({ loans, settings, today }: Props) {
   }, [cur.rows, view]);
 
   const exportExcel = () => {
-    const head: Cell[] = ['Period', isBank ? 'Origination + closing fees' : 'Origination + closing fees collected', isBank ? 'Referral fees' : 'Interest from clients'];
+    const head: Cell[] = ['Period', upfrontLabel, ongoingLabel];
     if (!isBank) head.push('Cost of money', 'Set aside for bad loans', 'Owed to Dinio at month end');
     head.push(isBank ? 'Total' : 'Net profit', 'Running total');
     const rows: Cell[][] = [head, ...cur.rows.map((r): Cell[] => {
@@ -123,57 +150,54 @@ export function Playground({ loans, settings, today }: Props) {
       name: 'Assumptions', widths: [34, 20],
       rows: [
         ['Assumption', 'Value'],
-        ['Mode', mode === 'custom' ? 'Custom' : 'Projected from current loans'],
-        ['Who lends', isBank ? 'Through the bank' : 'Dinio lends directly'],
+        ['Who lends', COPY[model].title],
+        ['Loans from', mode === 'custom' ? 'Custom numbers' : 'Current loans'],
         ['Period shown (years)', years],
-        ['Origination fee %', { pct: s.originationPct }], ['Closing fee %', { pct: s.legalPct }], ['Referral rate (yearly) %', { pct: s.referralRatePct }],
-        ...(isBank ? [] : [['Cost of money (yearly) %', direct.costOfMoneyPct == null ? 'blank' : { pct: direct.costOfMoneyPct }] as Cell[], ['Bad loans %', direct.badLoanPct == null ? 'blank' : { pct: direct.badLoanPct }] as Cell[], ['Dinio also collects fees', collectFees ? 'Yes' : 'No'] as Cell[]]),
+        ['Origination fee %', { pct: s.originationPct }], ['Closing fee %', { pct: s.legalPct }],
+        ...(isBank
+          ? [['Referral rate (yearly) %', { pct: s.referralRatePct }] as Cell[]]
+          : [['Cost of money (yearly) %', direct.costOfMoneyPct == null ? 'blank' : { pct: direct.costOfMoneyPct }] as Cell[], ['Bad loans %', direct.badLoanPct == null ? 'blank' : { pct: direct.badLoanPct }] as Cell[]]),
       ],
     };
     void downloadXlsx(`Playground ${isBank ? 'bank' : 'direct'} ${years}y.xlsx`, [{ name: 'By month', rows, widths: [16, 22, 20, 16, 20, 24, 16, 16] }, assumptions]);
   };
 
-  const closedCount = loans.filter((l) => l.status === 'Closed').length, pipeCount = loans.filter((l) => l.status === 'Pipeline').length;
-  const periodWord = years === 1 ? '1 year' : `${years} years`;
-
   return (
-    <div className="screen loose">
-      <PageHead title="Playground" sub="Try numbers and see what fees or interest could look like. Nothing here changes your real loans.">
-        {hasLoans && <button className="btn btn-secondary" onClick={exportExcel}>Export to Excel</button>}
-      </PageHead>
-
+    <div className="pg-scenario">
       <div className="pg-controls">
-        <Seg label="Where the numbers come from" value={mode} onChange={setMode} options={[['custom', 'Custom numbers'], ['projected', 'Projected from current loans']]} />
-        <Seg label="Who lends" value={model} onChange={setModel} options={[['bank', 'Through the bank'], ['direct', 'Dinio lends directly']]} />
+        <Seg label="Where the loans come from" value={mode} onChange={setMode} options={[['custom', 'Custom numbers'], ['projected', 'Projected from current loans']]} />
         <Seg label="Time frame" value={String(years) as '1' | '3' | '5'} onChange={(v) => setYears(Number(v) as 1 | 3 | 5)} options={[['1', '1 year'], ['3', '3 years'], ['5', '5 years']]} />
+        {hasLoans && <button className="btn btn-secondary" style={{ marginLeft: 'auto' }} onClick={exportExcel}>Export to Excel</button>}
       </div>
 
       <div className="panel-grid wide">
         <div className="card panel" style={{ gap: 16 }}>
+          <h2><span className="step">1</span>Which loans</h2>
           {mode === 'custom' ? (
             <>
-              <h2>Loans to try</h2>
               <div className="form-row">
                 <NumField label="New loans each month" value={perMonth} onChange={setPerMonth} />
                 <NumField label="For how many months" value={monthsAdding} onChange={setMonthsAdding} suffix="months" hint="How long new loans keep coming in" />
               </div>
               <div className="form-row">
                 <NumField label="Average equipment cost" value={avgCost} onChange={setAvgCost} prefix="$" />
-                <NumField label="Average deposit" value={deposit} onChange={setDeposit} suffix="%" hint={isBank ? 'Does not change Dinio’s fees' : undefined} />
-              </div>
-              <div className="form-row">
-                <NumField label="Interest rate the client pays" value={rate} onChange={setRate} suffix="%" hint={isBank ? 'Does not change Dinio’s fees' : 'Dinio keeps this interest'} />
                 <NumField label="Term" value={term} onChange={setTerm} suffix="months" />
               </div>
+              {!isBank && (
+                <div className="form-row">
+                  <NumField label="Interest rate Dinio charges" value={rate} onChange={setRate} suffix="%" />
+                  <NumField label="Average deposit" value={deposit} onChange={setDeposit} suffix="%" hint="The client pays this up front, so Dinio lends less" />
+                </div>
+              )}
             </>
           ) : (
             <>
-              <h2>Starting from your real loans</h2>
               <p className="pg-note">
-                Every closed loan ({closedCount}) is included, using its real payments from this month on. Add the options below to look further ahead.
+                Every closed loan ({closedCount}) is included, using its real payments from this month on.
+                {!isBank && ' Each is treated as if Dinio had lent it, at its own interest rate.'} Add more below to look further ahead.
               </p>
               <label className="check-label"><input type="checkbox" className="checkbox" checked={inclPipe} onChange={(e) => setInclPipe(e.target.checked)} />Also count pipeline loans ({pipeCount})</label>
-              {inclPipe && <NumField label="Chance a pipeline loan closes" value={pipeChance} onChange={setPipeChance} suffix="%" hint="100% counts every one. Each is counted as if it closes in its expected month, or this month if that has passed." />}
+              {inclPipe && <NumField label="Chance a pipeline loan closes" value={pipeChance} onChange={setPipeChance} suffix="%" hint="100% counts every one, in its expected closing month (or this month if that has passed)." />}
               <label className="check-label"><input type="checkbox" className="checkbox" checked={inclNew} onChange={(e) => setInclNew(e.target.checked)} />Also add new loans going forward</label>
               {inclNew && (
                 <>
@@ -184,35 +208,43 @@ export function Playground({ loans, settings, today }: Props) {
                   </div>
                   <div className="form-row">
                     <NumField label="Average equipment cost" value={newCost} onChange={setNewCost} prefix="$" />
-                    <NumField label="Average deposit" value={newDeposit} onChange={setNewDeposit} suffix="%" />
-                  </div>
-                  <div className="form-row">
-                    <NumField label="Interest rate the client pays" value={newRate} onChange={setNewRate} suffix="%" />
                     <NumField label="Term" value={newTerm} onChange={setNewTerm} suffix="months" />
                   </div>
+                  {!isBank && (
+                    <div className="form-row">
+                      <NumField label="Interest rate Dinio charges" value={newRate} onChange={setNewRate} suffix="%" />
+                      <NumField label="Average deposit" value={newDeposit} onChange={setNewDeposit} suffix="%" />
+                    </div>
+                  )}
                 </>
               )}
             </>
           )}
         </div>
 
-        <div className="card panel" style={{ gap: 16 }}>
-          <h2>Fees</h2>
-          <div className="form-row">
-            <NumField label="Origination" value={orig} onChange={setOrig} suffix="%" />
-            <NumField label="Closing" value={closing} onChange={setClosing} suffix="%" />
-          </div>
-          <NumField label="Referral fee, yearly rate" value={referral} onChange={setReferral} suffix="%" hint="Starts from Settings. Changing it here only affects this page." />
-          {!isBank && (
-            <div className="pg-direct">
-              <h2>If Dinio lends directly</h2>
-              <p className="pg-note">The team sets these. A blank box counts as zero.</p>
-              <NumField label="Cost of the money" value={costOfMoney} onChange={setCostOfMoney} suffix="% a year" placeholder="Leave blank for 0" hint="What Dinio pays for the money it lends out, on the amount still owed" />
-              <NumField label="Loans that go bad" value={badLoans} onChange={setBadLoans} suffix="%" placeholder="Leave blank for 0" hint="Set aside when each loan is made, as a share of the amount lent" />
-              <label className="check-label"><input type="checkbox" className="checkbox" checked={collectFees} onChange={(e) => setCollectFees(e.target.checked)} />Dinio also collects the origination and closing fees</label>
+        {isBank ? (
+          <div className="card panel" style={{ gap: 16 }}>
+            <h2><span className="step">2</span>Dinio’s fees</h2>
+            <p className="pg-note">These start from Settings. Changing them here only affects this page.</p>
+            <div className="form-row">
+              <NumField label="Origination" value={orig} onChange={setOrig} suffix="%" hint="Of equipment cost, once" />
+              <NumField label="Closing" value={closing} onChange={setClosing} suffix="%" hint="Of equipment cost, once" />
             </div>
-          )}
-        </div>
+            <NumField label="Monthly referral fee, yearly rate" value={referral} onChange={setReferral} suffix="%" hint="Charged on the interest part of each payment, so it shrinks over time" />
+          </div>
+        ) : (
+          <div className="card panel" style={{ gap: 16 }}>
+            <h2><span className="step">2</span>Money and risk</h2>
+            <p className="pg-note">The team sets these. A blank box counts as zero.</p>
+            <NumField label="Cost of the money" value={costOfMoney} onChange={setCostOfMoney} suffix="% a year" placeholder="Leave blank for 0" hint="What Dinio pays for the money it lends out, on the amount still owed" />
+            <NumField label="Loans that go bad" value={badLoans} onChange={setBadLoans} suffix="%" placeholder="Leave blank for 0" hint="Set aside when each loan is made, as a share of the amount lent" />
+            <h2 style={{ marginTop: 4 }}><span className="step">3</span>Fees Dinio charges the client</h2>
+            <div className="form-row">
+              <NumField label="Origination" value={orig} onChange={setOrig} suffix="%" placeholder="Leave blank for 0" hint="Of equipment cost, once" />
+              <NumField label="Closing" value={closing} onChange={setClosing} suffix="%" placeholder="Leave blank for 0" hint="Of equipment cost, once" />
+            </div>
+          </div>
+        )}
       </div>
 
       {!hasLoans ? (
@@ -246,20 +278,17 @@ export function Playground({ loans, settings, today }: Props) {
             )}
           </div>
 
-          <div className="card compare">
-            <span><b>Same loans, side by side over {periodWord}</b></span>
-            <span>Through the bank: <b>{money(bank.summary.total)}</b></span>
-            <span>Dinio lends directly: <b>{money(dir.summary.total)}</b> net</span>
-            {dir.summary.costOfMoney === 0 && dir.summary.badLoans === 0 && <small>The direct number leaves out the cost of money and bad loans until you fill them in.</small>}
-          </div>
+          {!isBank && sum.costOfMoney === 0 && sum.badLoans === 0 && (
+            <div className="card compare"><small>Net profit leaves out the cost of the money and bad loans until you fill them in.</small></div>
+          )}
 
           <ColumnChart
-            title={`Income each month`}
+            title="Income each month"
             yms={yms}
             series={[
               { key: 'one', label: isBank ? 'One time fees' : 'Origination + closing fees', color: COLORS.one, values: cur.rows.map((r) => r.upfront) },
               { key: 'ongoing', label: ongoingLabel, color: COLORS.ongoing, values: cur.rows.map((r) => r.ongoing) },
-            ].filter((x) => isBank || x.key === 'ongoing' || collectFees)}
+            ].filter((x) => isBank || x.key === 'ongoing' || hasFees)}
           />
           <LineChart title={isBank ? 'Total fees earned so far' : 'Net profit so far'} label={isBank ? 'Total so far' : 'Net so far'} color={COLORS.one} yms={yms} values={cur.rows.map((r) => r.cumulative)} />
 
@@ -296,5 +325,3 @@ export function Playground({ loans, settings, today }: Props) {
     </div>
   );
 }
-
-export type { YM };
