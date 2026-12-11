@@ -9,14 +9,16 @@ import { LoanDetail } from './screens/LoanDetail';
 import { Loans } from './screens/Loans';
 import { Login, SetPassword } from './screens/Login';
 import { Overview } from './screens/Overview';
+import { Playground } from './screens/Playground';
 import { Projection } from './screens/Projection';
 import { SettingsScreen } from './screens/SettingsScreen';
 
-type Screen = 'overview' | 'loans' | 'detail' | 'projection' | 'billing' | 'settings';
+type Screen = 'overview' | 'loans' | 'detail' | 'projection' | 'playground' | 'billing' | 'settings';
 const NAV: { key: Screen; label: string; short: string }[] = [
   { key: 'overview', label: 'Overview', short: 'Overview' },
   { key: 'loans', label: 'Loans', short: 'Loans' },
   { key: 'projection', label: 'Loan Projection', short: 'Projection' },
+  { key: 'playground', label: 'Playground', short: 'Playground' },
   { key: 'billing', label: 'Billing', short: 'Billing' },
 ];
 
@@ -196,6 +198,8 @@ function Tracker({ session }: { session: Session }) {
     );
   } else if (screen === 'projection') {
     body = <Projection loans={loans} loan={projLoan} settings={data.settings} today={today} onSelect={setProjId} onAdd={() => setForm({ loan: null })} />;
+  } else if (screen === 'playground') {
+    body = <Playground loans={loans} settings={data.settings} today={today} />;
   } else if (screen === 'billing') {
     body = <Billing loans={loans} records={data.records} settings={data.settings} today={today} ym={ym} currentYm={currentYm} mobile={mobile} onMonth={setYm} onSave={saveBilling} onCopied={flash} />;
   } else {

@@ -3,7 +3,7 @@ export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', '
 export const r2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100;
 
 /** $38,127.43 */
-export const money = (n: number) => '$' + (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (n: number) => (n < 0 ? '-$' : '$') + Math.abs(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** 38,127.43 (for editable inputs that already show a $ prefix) */
 export const plainAmount = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

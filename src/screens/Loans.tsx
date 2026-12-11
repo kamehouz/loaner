@@ -6,7 +6,7 @@ import { SORT_OPTIONS, defaultDir, sortRows, type SortKey } from '../lib/sort';
 import { downloadXlsx } from '../lib/xlsx';
 import { missingInfo, type Loan, type LoanStatus, type Note, type Settings } from '../lib/types';
 import { latestNoteByLoan } from '../lib/notes';
-import { Chip, PageHead } from '../components/ui';
+import { Chip, PageHead, SortIcon } from '../components/ui';
 
 type Filter = 'All' | LoanStatus;
 const FILTERS: Filter[] = ['All', 'Pipeline', 'Closed', 'Dead'];
@@ -125,8 +125,8 @@ export function Loans({ loans, notes, settings, mobile, onAdd, onOpenLoan }: Pro
                     ['deposit', 'Deposit $', 'r calc-col'], ['financed', 'Financed', 'r calc-col'], ['pmt', 'Monthly payment', 'r calc-col'],
                   ] as const).map(([k, label, cls]) => (
                     <span key={k} className={cls} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                      <button type="button" className={'th-sort' + (sortKey === k ? ' on' : '')} onClick={() => clickHeader(k)}>
-                        {label}<i aria-hidden="true">{sortKey === k ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</i>
+                      <button type="button" className={'th-sort' + (sortKey === k ? ' on' : '')} onClick={() => clickHeader(k)} title={`Sort by ${label.toLowerCase()}`}>
+                        {label}<SortIcon dir={sortKey === k ? sortDir : null} />
                       </button>
                     </span>
                   ))}

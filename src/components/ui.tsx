@@ -67,3 +67,14 @@ export function Toast({ message }: { message: string }) {
 export function Kv({ k, v, className }: { k: ReactNode; v: ReactNode; className?: string }) {
   return <div className={'kv' + (className ? ' ' + className : '')}><span>{k}</span><span>{v}</span></div>;
 }
+
+/** Up and down arrows for a sortable column header. The active direction is dark blue, the other one faint. */
+export function SortIcon({ dir }: { dir: 'asc' | 'desc' | null }) {
+  const up = dir === 'asc' ? 'var(--blue)' : 'currentColor', down = dir === 'desc' ? 'var(--blue)' : 'currentColor';
+  return (
+    <svg className="sort-icon" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+      <path d="M2 6.5L6 2.5l4 4z" fill={up} opacity={dir === 'asc' ? 1 : dir ? 0.25 : 0.6} />
+      <path d="M2 9.5l4 4 4-4z" fill={down} opacity={dir === 'desc' ? 1 : dir ? 0.25 : 0.6} />
+    </svg>
+  );
+}

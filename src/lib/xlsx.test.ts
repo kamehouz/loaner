@@ -65,3 +65,12 @@ describe('loan sorting', () => {
     expect(sortRows(withGap, 'cost', 'desc').at(-1)!.l.id).toBe('z');
   });
 });
+
+import { money } from './format';
+describe('money', () => {
+  it('puts the minus sign before the dollar sign', () => {
+    expect(money(-17185.96)).toBe('-$17,185.96');
+    expect(money(38127.43)).toBe('$38,127.43');
+    expect(money(0)).toBe('$0.00');
+  });
+});
