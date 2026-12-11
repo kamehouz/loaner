@@ -98,9 +98,10 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
   // Lending directly: the team fills these in. Blank counts as zero.
   const [costOfMoney, setCostOfMoney] = useState('');
   const [badLoans, setBadLoans] = useState('');
+  const [recovery, setRecovery] = useState('');
 
   const s: Settings = { originationPct: n0(orig), legalPct: n0(closing), referralRatePct: n0(referral) };
-  const direct: DirectInputs = { costOfMoneyPct: nOrNull(costOfMoney), badLoanPct: nOrNull(badLoans), collectFees: true };
+  const direct: DirectInputs = { costOfMoneyPct: nOrNull(costOfMoney), badLoanPct: nOrNull(badLoans), recoveryPct: nOrNull(recovery), collectFees: true };
   const months = years * 12;
 
   // Through the bank, the client's rate and deposit don't change what Dinio earns, so they are not asked for.
@@ -138,7 +139,7 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
 
   const exportExcel = () => {
     const head: Cell[] = ['Period', upfrontLabel, ongoingLabel];
-    if (!isBank) head.push('Cost of money', 'Set aside for bad loans', 'Owed to Dinio at month end');
+    if (!isBank) head.push('Cost of money', 'Losses on bad loans', 'Owed to Dinio at month end');
     head.push(isBank ? 'Total' : 'Net profit', 'Running total');
     const rows: Cell[][] = [head, ...cur.rows.map((r): Cell[] => {
       const line: Cell[] = [ymLabel(r.ym), { money: r2(r.upfront) }, { money: r2(r.ongoing) }];
@@ -156,7 +157,7 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
         ['Origination fee %', { pct: s.originationPct }], ['Closing fee %', { pct: s.legalPct }],
         ...(isBank
           ? [['Referral rate (yearly) %', { pct: s.referralRatePct }] as Cell[]]
-          : [['Cost of money (yearly) %', direct.costOfMoneyPct == null ? 'blank' : { pct: direct.costOfMoneyPct }] as Cell[], ['Bad loans %', direct.badLoanPct == null ? 'blank' : { pct: direct.badLoanPct }] as Cell[]]),
+          : [['Cost of money (yearly) %', direct.costOfMoneyPct == null ? 'blank' : { pct: direct.costOfMoneyPct }] as Cell[], ['Bad loans %', direct.badLoanPct == null ? 'blank' : { pct: direct.badLoanPct }] as Cell[], ['Recovered from equipment %', direct.recoveryPct == null ? 'blank' : { pct: direct.recoveryPct }] as Cell[]]),
       ],
     };
     void downloadXlsx(`Playground ${isBank ? 'bank' : 'direct'} ${years}y.xlsx`, [{ name: 'By month', rows, widths: [16, 22, 20, 16, 20, 24, 16, 16] }, assumptions]);
@@ -237,7 +238,10 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
             <h2><span className="step">2</span>Money and risk</h2>
             <p className="pg-note">The team sets these. A blank box counts as zero.</p>
             <NumField label="Cost of the money" value={costOfMoney} onChange={setCostOfMoney} suffix="% a year" placeholder="Leave blank for 0" hint="What Dinio pays for the money it lends out, on the amount still owed" />
-            <NumField label="Loans that go bad" value={badLoans} onChange={setBadLoans} suffix="%" placeholder="Leave blank for 0" hint="Set aside when each loan is made, as a share of the amount lent" />
+            <div className="form-row">
+              <NumField label="Loans that go bad" value={badLoans} onChange={setBadLoans} suffix="%" placeholder="Leave blank for 0" hint="Share of the amount lent that is never paid back" />
+              <NumField label="Recovered by selling the equipment" value={recovery} onChange={setRecovery} suffix="%" placeholder="Leave blank for 0" hint="Share of a bad loan Dinio gets back. The loss is counted evenly over each loan's term" />
+            </div>
             <h2 style={{ marginTop: 4 }}><span className="step">3</span>Fees Dinio charges the client</h2>
             <div className="form-row">
               <NumField label="Origination" value={orig} onChange={setOrig} suffix="%" placeholder="Leave blank for 0" hint="Of equipment cost, once" />
@@ -301,7 +305,7 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
               <div style={{ minWidth: isBank ? 640 : 960 }}>
                 <div className={'trow thead pg-cols' + (isBank ? ' bank' : ' direct')}>
                   <span>Period</span><span className="r">{upfrontLabel}</span><span className="r">{ongoingLabel}</span>
-                  {!isBank && <><span className="r">Cost of money</span><span className="r">Bad loans set aside</span></>}
+                  {!isBank && <><span className="r">Cost of money</span><span className="r">Losses on bad loans</span></>}
                   <span className="r">{isBank ? 'Total' : 'Net profit'}</span><span className="r">Running total</span>
                 </div>
                 {tableRows.map(({ label, r }, i) => (

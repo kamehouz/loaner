@@ -22,8 +22,10 @@ export interface LoanSpec {
 export interface DirectInputs {
   /** What the money costs Dinio, as a yearly percent of the amount outstanding */
   costOfMoneyPct: number | null;
-  /** Share of the amount lent that is set aside for bad loans, in percent */
+  /** Share of loans that go bad, in percent of the amount lent */
   badLoanPct: number | null;
+  /** Share of a bad loan's amount Dinio gets back by selling the equipment, in percent */
+  recoveryPct: number | null;
   /** Whether Dinio also collects the origination and closing fees when it lends */
   collectFees: boolean;
 }
@@ -36,7 +38,7 @@ export interface MonthRow {
   ongoing: number;
   /** Direct only */
   costOfMoney: number;
-  /** Direct only */
+  /** Direct only: expected losses on bad loans, spread evenly over each loan's term */
   badLoans: number;
   /** Direct only: principal clients paid back this month */
   principalBack: number;
@@ -77,7 +79,8 @@ export function simulate(specs: LoanSpec[], startYm: YM, months: number, model: 
   }));
   const at = (ym: YM) => (ym >= startYm && ym < startYm + months ? rows[ym - startYm] : null);
   const money = blank(direct.costOfMoneyPct) / 1200;
-  const bad = blank(direct.badLoanPct) / 100;
+  // What Dinio loses on a bad loan is what it lent, minus what the equipment sells for.
+  const lossShare = (blank(direct.badLoanPct) / 100) * (1 - Math.min(Math.max(blank(direct.recoveryPct), 0), 100) / 100);
   let loansCount = 0;
 
   for (const s of specs) {
@@ -94,7 +97,6 @@ export function simulate(specs: LoanSpec[], startYm: YM, months: number, model: 
     const closeRow = at(s.closeYm);
     if (closeRow) {
       if (direct.collectFees) closeRow.upfront += s.count * (c.orig + c.legal);
-      closeRow.badLoans += s.count * c.financed * bad;
     }
     // Money is out the door from the closing month until the last payment.
     for (let ym = s.closeYm; ym < s.firstYm; ym++) {
@@ -104,6 +106,8 @@ export function simulate(specs: LoanSpec[], startYm: YM, months: number, model: 
     for (const p of c.rows) {
       const m = at(p.ym);
       if (!m) continue;
+      // The expected loss is spread evenly over the months the loan is paid.
+      m.badLoans += (s.count * c.financed * lossShare) / s.term;
       m.ongoing += s.count * p.interest;
       m.principalBack += s.count * p.principal;
       m.outstanding += s.count * p.balance;

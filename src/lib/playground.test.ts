@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS } from './types';
 import { ymOf } from './format';
 
 const START = ymOf('2026-12-01');
-const none: DirectInputs = { costOfMoneyPct: null, badLoanPct: null, collectFees: false };
+const none: DirectInputs = { costOfMoneyPct: null, badLoanPct: null, recoveryPct: null, collectFees: false };
 const one = { loansPerMonth: 1, monthsAdding: 1, avgCost: 38127.43, depositPct: 0, rate: 8.99, term: 60 };
 
 describe('playground', () => {
@@ -45,6 +45,13 @@ describe('playground', () => {
     const withBad = simulate(customSpecs(one, START), START, 61, 'direct', DEFAULT_SETTINGS, { ...none, badLoanPct: 2 }).summary;
     expect(withBad.badLoans).toBeCloseTo(38127.43 * 0.02, 1);
     expect(withBad.total).toBeCloseTo(base.total - 38127.43 * 0.02, 1);
+    // Recovering half of what is lost from the sale of the equipment halves the loss
+    const recovered = simulate(customSpecs(one, START), START, 61, 'direct', DEFAULT_SETTINGS, { ...none, badLoanPct: 2, recoveryPct: 50 }).summary;
+    expect(recovered.badLoans).toBeCloseTo(38127.43 * 0.02 * 0.5, 1);
+    // The loss is spread over the 60 payments, not taken on day one
+    const spread = simulate(customSpecs(one, START), START, 61, 'direct', DEFAULT_SETTINGS, { ...none, badLoanPct: 2 }).rows;
+    expect(spread[0].badLoans).toBe(0);
+    expect(spread[1].badLoans).toBeCloseTo((38127.43 * 0.02) / 60, 2);
     const withFees = simulate(customSpecs(one, START), START, 61, 'direct', DEFAULT_SETTINGS, { ...none, collectFees: true }).summary;
     expect(withFees.upfront).toBeCloseTo(762.54, 1);
     const withMoney = simulate(customSpecs(one, START), START, 61, 'direct', DEFAULT_SETTINGS, { ...none, costOfMoneyPct: 8 }).summary;
