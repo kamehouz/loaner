@@ -113,6 +113,8 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
   const yms = cur.rows.map((r) => r.ym);
   const sum = cur.summary;
   const hasLoans = specs.some((x) => x.count > 0 && x.cost > 0 && x.term >= 1);
+  // Every loan in the scenario that has closed by the end of the period, including ones already closed today.
+  const totalLoans = Math.round(specs.filter((x) => x.cost > 0 && x.term >= 1 && x.closeYm < startYm + months).reduce((t, x) => t + x.count, 0) * 10) / 10;
   const hasFees = !isBank && (s.originationPct > 0 || s.legalPct > 0);
 
   const ongoingLabel = isBank ? 'Monthly referral fees' : 'Interest from clients';
@@ -257,28 +259,56 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
         </div>
       ) : (
         <>
-          <div className="stat-grid">
+          <div className="stat-grid cols-3">
             <div className="card stat accent">
-              <span className="label">{isBank ? `Total fees, ${periodWord}` : `Net profit, ${periodWord}`}</span>
+              <span className="label">{isBank ? 'Total fees' : 'Net profit'}</span>
               <span className="mid">{money(sum.total)}</span>
-              <span className="sub">{isBank ? `${money(sum.upfront)} in fees at closing + ${money(sum.ongoing)} in monthly fees added up over ${periodWord}` : `${money(sum.upfront + sum.ongoing)} income − ${money(sum.costOfMoney + sum.badLoans)} costs, over ${periodWord}`}</span>
+              <span className="sub">{isBank ? 'One time and monthly, combined' : 'After costs'}</span>
             </div>
             <div className="card stat">
-              <span className="label">{isBank ? 'First 12 months' : 'Net profit, first 12 months'}</span>
+              <span className="label">Total loans</span>
+              <span className="mid">{totalLoans}</span>
+              <span className="sub">Over {periodWord}</span>
+            </div>
+            <div className="card stat">
+              <span className="label">First 12 months</span>
               <span className="mid">{money(sum.firstYear)}</span>
-              <span className="sub">{Math.round(sum.loansCount * 10) / 10} loans close in the period</span>
+              {!isBank && <span className="sub">Net profit</span>}
             </div>
-            <div className="card stat">
-              <span className="label">{isBank ? 'Monthly fee in the last month' : 'Monthly interest in the last month'}</span>
-              <span className="mid">{money(sum.lastMonthly)}</span>
-              <span className="sub">{ymLabel(yms[yms.length - 1])}, that one month only</span>
-            </div>
-            {!isBank && (
-              <div className="card stat">
-                <span className="label">Most money lent out at once</span>
-                <span className="mid">{money(sum.peakOutstanding)}</span>
-                <span className="sub">Money Dinio has to put up</span>
-              </div>
+            {isBank ? (
+              <>
+                <div className="card stat">
+                  <span className="label">One time fees</span>
+                  <span className="mid">{money(sum.upfront)}</span>
+                  <span className="sub">Origination + closing</span>
+                </div>
+                <div className="card stat">
+                  <span className="label">Monthly referral fees</span>
+                  <span className="mid">{money(sum.ongoing)}</span>
+                  <span className="sub">Total over {periodWord}</span>
+                </div>
+                <div className="card stat">
+                  <span className="label">Referral fee in {ymLabel(yms[yms.length - 1])}</span>
+                  <span className="mid">{money(sum.lastMonthly)}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="card stat">
+                  <span className="label">{hasFees ? 'Interest and fees earned' : 'Interest earned'}</span>
+                  <span className="mid">{money(sum.upfront + sum.ongoing)}</span>
+                  <span className="sub">Total over {periodWord}</span>
+                </div>
+                <div className="card stat">
+                  <span className="label">Costs</span>
+                  <span className="mid">{money(sum.costOfMoney + sum.badLoans)}</span>
+                  <span className="sub">Cost of money + bad loans</span>
+                </div>
+                <div className="card stat">
+                  <span className="label">Most money lent out at once</span>
+                  <span className="mid">{money(sum.peakOutstanding)}</span>
+                </div>
+              </>
             )}
           </div>
 

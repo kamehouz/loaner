@@ -162,6 +162,8 @@ select.input { padding: 0 12px; cursor: pointer; }
 
 /* ---------- Cards ---------- */
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.stat-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 759px) { .stat-grid.cols-3 { grid-template-columns: 1fr; } }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 16px; }
 .stat { position: relative; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .stat::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tone, var(--line)); }
