@@ -41,22 +41,22 @@ export function Overview({ loans, settings, today, ym, currentYm, onMonth, onOpe
       </PageHead>
 
       <div className="stat-grid">
-        <div className="card stat">
+        <div className="card stat tone-closed">
           <span className="label">Closed loans</span>
           <span className="big">{closed.length}</span>
           <span className="sub-strong" style={{ color: 'var(--green)' }}>{money(closed.reduce((t, l) => t + (l.cost ?? 0), 0))} closed</span>
         </div>
-        <div className="card stat">
+        <div className="card stat tone-pipeline">
           <span className="label">Pipeline loans</span>
           <span className="big">{pipe.length}</span>
           <span className="sub-strong" style={{ color: 'var(--blue)' }}>{money(pipe.reduce((t, l) => t + (l.cost ?? 0), 0))} in pipeline</span>
         </div>
-        <div className="card stat">
+        <div className="card stat tone-fee">
           <span className="label">Origination fees so far</span>
           <span className="mid">{money(closedCalc.reduce((t, c) => t + c.orig, 0))}</span>
           <span className="sub">From closed loans</span>
         </div>
-        <div className="card stat">
+        <div className="card stat tone-fee">
           <span className="label">Closing fees so far</span>
           <span className="mid">{money(closedCalc.reduce((t, c) => t + c.legal, 0))}</span>
           <span className="sub">From closed loans</span>

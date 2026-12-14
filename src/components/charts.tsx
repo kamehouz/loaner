@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { MONTHS, money, type YM } from '../lib/format';
 
-export const COLORS = { one: '#257de0', ongoing: '#f47230' };
+// Validated pair (blue for one time money, green for money that keeps coming in), clear for colour blind readers.
+export const COLORS = { one: '#2268B8', ongoing: '#12A27C' };
 
 const W = 720, H = 250, PL = 54, PR = 14, PT = 14, PB = 30;
 
