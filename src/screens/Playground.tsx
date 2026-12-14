@@ -34,9 +34,9 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
-const COPY: Record<Model, { title: string; blurb: string }> = {
-  bank: { title: 'Through the bank', blurb: 'Dinio refers the loan and the bank lends the money. Dinio earns the origination and closing fees, plus a monthly referral fee.' },
-  direct: { title: 'Dinio lends directly', blurb: 'Dinio lends the money itself and keeps the interest the client pays. Dinio also has to put up the money and carry the loans that go bad.' },
+const COPY: Record<Model, { title: string }> = {
+  bank: { title: 'Through the bank' },
+  direct: { title: 'Dinio lends directly' },
 };
 
 export function Playground({ loans, settings, today }: Props) {
@@ -45,15 +45,18 @@ export function Playground({ loans, settings, today }: Props) {
     <div className="screen loose">
       <PageHead title="Playground" sub="Try numbers and see what could come in over time. Nothing here changes your real loans." />
 
+      <div className="pg-pick">
+        <div className="pg-pick-label">Who lends the money?</div>
       <div className="pg-tabs" role="tablist" aria-label="Who lends">
         {(['bank', 'direct'] as Model[]).map((m) => (
           <button key={m} role="tab" aria-selected={model === m} className={model === m ? 'on' : ''} onClick={() => setModel(m)}>
+            <i className="pg-dot" aria-hidden="true" />
             <b>{COPY[m].title}</b>
             <span>{m === 'bank' ? 'Fees and monthly referral fee' : 'Interest, cost of money and bad loans'}</span>
           </button>
         ))}
       </div>
-      <p className="pg-blurb">{COPY[model].blurb}</p>
+      </div>
 
       {/* Both stay mounted so each one keeps its own numbers when you switch. */}
       <div hidden={model !== 'bank'}><Scenario model="bank" loans={loans} settings={settings} today={today} /></div>
