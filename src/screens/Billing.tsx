@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { billingItems, billingSummary, breakdownText, type BillingItem } from '../lib/billing';
-import { fmtDate, money, parseDate, ymLabel, type YM } from '../lib/format';
+import { isIsoDate, money, ymLabel, type YM } from '../lib/format';
 import type { BillingRecord, Loan, Settings } from '../lib/types';
 import { Check, CopyIcon, MonthPicker, PageHead } from '../components/ui';
 
@@ -46,7 +46,7 @@ export function Billing({ loans, records, settings, today, ym, currentYm, mobile
         </div>
         <div className="bill-kinds">
           <div><span>Origination fees</span><span>{money(s.orig)}</span></div>
-          <div><span>Legal/closing fees</span><span>{money(s.legal)}</span></div>
+          <div><span>Closing fees</span><span>{money(s.legal)}</span></div>
           <div><span>Referral fees</span><span>{money(s.ref)}</span></div>
         </div>
       </div>
@@ -101,18 +101,19 @@ interface LineProps {
 /** One fee line. Date and invoice # are edited locally and saved when the field loses focus. */
 function BillingLine({ item, rec, today, onSave, mobile, showClient }: LineProps) {
   const base: BillingRecord = rec ?? { loanId: item.loan.id, kind: item.kind, period: item.period, billed: false, dateBilled: null, invoice: '' };
-  const [date, setDate] = useState(rec?.dateBilled ? fmtDate(rec.dateBilled) : '');
+  const [date, setDate] = useState(rec?.dateBilled ?? '');
   const [invoice, setInvoice] = useState(rec?.invoice ?? '');
-  useEffect(() => { setDate(rec?.dateBilled ? fmtDate(rec.dateBilled) : ''); }, [rec?.dateBilled]);
+  useEffect(() => { setDate(rec?.dateBilled ?? ''); }, [rec?.dateBilled]);
   useEffect(() => { setInvoice(rec?.invoice ?? ''); }, [rec?.invoice]);
 
-  const dateInvalid = date.trim() !== '' && !parseDate(date);
+  const dateInvalid = date !== '' && !isIsoDate(date);
   const billed = base.billed;
 
   const toggle = (on: boolean) => onSave({ ...base, billed: on, dateBilled: on ? base.dateBilled ?? today : base.dateBilled });
-  const commitDate = () => {
-    if (dateInvalid) return;
-    const iso = date.trim() ? parseDate(date) : null;
+  // Saved as soon as a whole date is picked (or the field is cleared).
+  const commitDate = (v: string) => {
+    if (v !== '' && !isIsoDate(v)) return;
+    const iso = v || null;
     if (iso !== base.dateBilled) onSave({ ...base, dateBilled: iso });
   };
   const commitInvoice = () => {
@@ -120,8 +121,8 @@ function BillingLine({ item, rec, today, onSave, mobile, showClient }: LineProps
   };
 
   const dateInput = (
-    <input className={'input' + (dateInvalid ? ' invalid' : '')} value={date} onChange={(e) => setDate(e.target.value)} onBlur={commitDate}
-      placeholder="dd/mm/yyyy" inputMode="numeric" aria-label="Date billed" aria-invalid={dateInvalid} />
+    <input className={'input' + (dateInvalid ? ' invalid' : '')} type="date" value={date} onChange={(e) => { setDate(e.target.value); commitDate(e.target.value); }}
+      aria-label="Date billed" aria-invalid={dateInvalid} />
   );
   const invoiceInput = (
     <input className="input" value={invoice} onChange={(e) => setInvoice(e.target.value)} onBlur={commitInvoice}

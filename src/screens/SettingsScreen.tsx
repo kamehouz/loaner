@@ -11,7 +11,7 @@ interface Props {
 const FIELDS: { key: keyof Settings; label: string; hint: string }[] = [
   { key: 'referralRatePct', label: 'Referral rate', hint: 'Yearly rate the bank uses to work out the monthly referral fee on the full equipment cost.' },
   { key: 'originationPct', label: 'Origination fee', hint: 'Percent of equipment cost, billed once in the month the loan closes.' },
-  { key: 'legalPct', label: 'Legal/closing fee', hint: 'Percent of equipment cost, billed once in the month the loan closes.' },
+  { key: 'legalPct', label: 'Closing fee', hint: 'Percent of equipment cost, billed once in the month the loan closes.' },
 ];
 
 /** Fee rates shared by all partners. Changes apply to every loan's calculations. */

@@ -122,9 +122,10 @@ describe('formatting', () => {
   it('formats money with a dollar sign and commas', () => {
     expect(money(38127.43)).toBe('$38,127.43');
   });
-  it('round-trips day/month/year dates', () => {
+  it('shows dates with the month spelled out', () => {
     expect(parseDate('20/10/2026')).toBe('2026-10-20');
-    expect(fmtDate('2026-10-20')).toBe('20/10/2026');
+    expect(fmtDate('2026-10-20')).toBe('Oct 20, 2026');
+    expect(fmtDate('2026-09-05')).toBe('Sep 5, 2026');
     expect(parseDate('31/02/2026')).toBeNull();
   });
   it('accepts a normal email and rejects obvious typos', () => {
@@ -151,8 +152,8 @@ describe('notes', () => {
     expect(authorName('cfavot@pirillolaw.com')).toBe('cfavot');
   });
 
-  it('writes the date day/month/year with the time', () => {
-    expect(fmtDateTime('2026-10-28T12:00:00')).toMatch(/^28\/10\/2026, 12:00 PM$/);
+  it('writes the date with the month spelled out, then the time', () => {
+    expect(fmtDateTime('2026-10-28T12:00:00')).toBe('Oct 28, 2026, 12:00 PM');
     expect(fmtDateTime('not a date')).toBe('');
   });
 });

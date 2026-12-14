@@ -91,7 +91,7 @@ export function LoanDetail({ loan, settings, today, onBack, onProjection, onEdit
         <div className="card panel">
           <h2>Fees to Dinio Capital</h2>
           <Kv k="Origination fee" v={amount(upfront?.orig)} />
-          <Kv k="Legal/closing fee" v={amount(upfront?.legal)} />
+          <Kv k="Closing fee" v={amount(upfront?.legal)} />
           <Kv k="Referral fees, life of loan" v={amount(c?.refTotal)} />
           <Kv className="total" k="Total fees" v={amount(c?.totalFees)} />
         </div>

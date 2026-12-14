@@ -42,9 +42,9 @@ All of this lives in `src/lib/calc.ts` and `src/lib/billing.ts`.
 
 - **Deposit** = equipment cost × deposit %. **Financed** = equipment cost − deposit.
 - **Monthly payment**: a standard amortizing payment on the financed amount at the loan's interest rate, over the term. The term can be any whole number of months from 1 to 600.
-- **Origination fee** and **Legal/closing fee**: a percent of equipment cost (1% by default, editable in Settings). Both are billed once, in the month the loan closes. Dead loans are skipped.
+- **Origination fee** and **Closing fee**: a percent of equipment cost (1% by default, editable in Settings). Both are billed once, in the month the loan closes. Dead loans are skipped.
 - **Referral fee**: the interest portion of payment *n* on a hypothetical loan of the **full equipment cost**, at the referral rate (0.5% a year by default, editable in Settings), over the same term. It is billed monthly from the first payment date through the last, for **Closed** loans only. Each month is rounded to the cent so that the running total stays exact. For Client A ($38,127.43, 60 months) that gives $15.89 for payment 1, $15.62 for payment 2 and $486.52 over the life of the loan. Unit tests cover all three.
-- Money shows as `$38,127.43`. Dates show and are typed as day/month/year.
+- Money shows as `$38,127.43`. Dates show as `Dec 12, 2026` (month spelled out, so day and month cannot be confused) and are picked from a calendar. The Loans and Loan projection screens export to Excel (`src/lib/xlsx.ts`, a small writer built on fflate).
 
 Changing a rate in Settings recalculates every loan, including months already billed.
 

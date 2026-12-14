@@ -2,6 +2,8 @@ import { calcLoan, depositPercent } from '../lib/calc';
 import { fmtDate, money, rate, ymOf } from '../lib/format';
 import { missingInfo, type Loan, type Settings } from '../lib/types';
 import { Chip, Kv, PageHead } from '../components/ui';
+import { projectionSheets, safeFileName } from '../lib/exports';
+import { downloadXlsx } from '../lib/xlsx';
 
 interface Props {
   loans: Loan[];
@@ -20,11 +22,17 @@ export function Projection({ loans, loan, settings, today, onSelect, onAdd }: Pr
     .map((status) => ({ status, items: loans.filter((l) => l.status === status).sort((x, y) => x.client.localeCompare(y.client)) }))
     .filter((g) => g.items.length > 0);
   const c = loan ? calcLoan(loan, settings) : null;
+  const exportExcel = () => {
+    const sheets = loan && projectionSheets(loan, settings);
+    if (loan && sheets) void downloadXlsx(safeFileName(`${loan.client}${loan.num ? ' ' + loan.num : ''} projection`), sheets);
+  };
 
   return (
     <div className="screen">
       <PageHead title="Loan projection" sub="Every payment and fee over the life of a loan.">
         {loan && (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          {c && <button className="btn btn-secondary" onClick={exportExcel}>Export to Excel</button>}
           <label className="field" style={{ minWidth: 260 }}>Loan
             <select className="input" value={loan.id} onChange={(e) => onSelect(e.target.value)}>
               {groups.map((g) => (
@@ -34,6 +42,7 @@ export function Projection({ loans, loan, settings, today, onSelect, onAdd }: Pr
               ))}
             </select>
           </label>
+          </div>
         )}
       </PageHead>
 
@@ -65,7 +74,7 @@ export function Projection({ loans, loan, settings, today, onSelect, onAdd }: Pr
             <div className="card panel">
               <h2>Fees</h2>
               <Kv k="Origination fee" v={money(c.orig)} />
-              <Kv k="Legal/closing fee" v={money(c.legal)} />
+              <Kv k="Closing fee" v={money(c.legal)} />
               <Kv k="Referral fee, life of loan" v={money(c.refTotal)} />
               <div className="fee-total"><span>Total fees</span><span>{money(c.totalFees)}</span></div>
             </div>
