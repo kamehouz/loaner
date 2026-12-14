@@ -261,7 +261,7 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
             <div className="card stat accent">
               <span className="label">{isBank ? `Total fees, ${periodWord}` : `Net profit, ${periodWord}`}</span>
               <span className="mid">{money(sum.total)}</span>
-              <span className="sub">{isBank ? `${money(sum.upfront)} one time + ${money(sum.ongoing)} monthly` : `${money(sum.upfront + sum.ongoing)} income − ${money(sum.costOfMoney + sum.badLoans)} costs`}</span>
+              <span className="sub">{isBank ? `${money(sum.upfront)} in fees at closing + ${money(sum.ongoing)} in monthly fees added up over ${periodWord}` : `${money(sum.upfront + sum.ongoing)} income − ${money(sum.costOfMoney + sum.badLoans)} costs, over ${periodWord}`}</span>
             </div>
             <div className="card stat">
               <span className="label">{isBank ? 'First 12 months' : 'Net profit, first 12 months'}</span>
@@ -269,9 +269,9 @@ function Scenario({ model, loans, settings, today }: Props & { model: Model }) {
               <span className="sub">{Math.round(sum.loansCount * 10) / 10} loans close in the period</span>
             </div>
             <div className="card stat">
-              <span className="label">{isBank ? 'Monthly fee at the end' : 'Monthly interest at the end'}</span>
+              <span className="label">{isBank ? 'Monthly fee in the last month' : 'Monthly interest in the last month'}</span>
               <span className="mid">{money(sum.lastMonthly)}</span>
-              <span className="sub">{ymLabel(yms[yms.length - 1])}</span>
+              <span className="sub">{ymLabel(yms[yms.length - 1])}, that one month only</span>
             </div>
             {!isBank && (
               <div className="card stat">
